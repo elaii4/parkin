@@ -18,7 +18,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Copy, Link2 } from "lucide-react";
+import { ArrowRight, Check, Copy, Link2, QrCode } from "lucide-react";
 import type { AgentRole } from "@/lib/types";
 import { createRoom } from "@/lib/api-client";
 import {
@@ -26,6 +26,7 @@ import {
   OrganicBlobShape,
   OrganicScallopShape,
 } from "@/components/AgentDotSprite";
+import { QrCodeSvg } from "@/components/QrCodeSvg";
 
 /**
  * Tarjeta Bento con burbuja orgánica reactiva al cursor:
@@ -165,6 +166,7 @@ export default function HomePage() {
   const [targetDate, setTargetDate] = useState("Hoy sábado");
   const [organizerName, setOrganizerName] = useState("Eli");
   const [createdRoomId, setCreatedRoomId] = useState<string | null>(null);
+  const [showQr, setShowQr] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -177,9 +179,8 @@ export default function HomePage() {
       ? `/r/${createdRoomId}`
       : "";
 
-  /** Crea la sala y genera el link compartible para que el grupo se una en vivo. */
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
+  /** Crea la sala y muestra el link compartible o el QR de invitación. */
+  async function createSession(openQrImmediately: boolean) {
     if (submitting) return;
     setSubmitting(true);
     setError(null);
@@ -204,6 +205,7 @@ export default function HomePage() {
       }
 
       setCreatedRoomId(data.id);
+      setShowQr(openQrImmediately);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "No se pudo crear la sala."
@@ -211,6 +213,11 @@ export default function HomePage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    await createSession(false);
   }
 
   /** Copia el link de invitación al portapapeles. */
@@ -228,20 +235,15 @@ export default function HomePage() {
   return (
     <main className="min-h-screen bg-[#F8F6F0] px-4 py-8 text-[#111318] sm:px-6 lg:px-10 lg:py-12">
       <div className="mx-auto max-w-6xl space-y-5">
-        {/* Barra superior minimalista */}
+        {/* Barra superior minimalista con wordmark editorial tipo BORECK */}
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Link
-              href="/"
-              className="rounded-full bg-[#111318] px-4 py-2 font-[family-name:var(--font-display)] text-base font-extrabold tracking-tight text-white transition hover:bg-[#262B36]"
-              title="Ir al inicio de Parkin"
-            >
-              Parkin
-            </Link>
-            <span className="rounded-full border border-[#111318]/15 bg-white px-3 py-1 text-[11px] font-semibold text-[#111318]">
-              Deskathon · Agentes para todos
-            </span>
-          </div>
+          <Link
+            href="/"
+            className="font-[family-name:var(--font-brand)] text-3xl leading-none tracking-[-0.04em] text-[#111318] uppercase transition-opacity hover:opacity-75 sm:text-4xl"
+            title="Ir al inicio de Parkin"
+          >
+            PARKIN
+          </Link>
 
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-[#FAD8EA] px-3 py-1 text-xs font-semibold text-[#111318]">
@@ -405,28 +407,62 @@ export default function HomePage() {
               )}
 
               {!createdRoomId ? (
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="mt-1 flex w-full items-center justify-center gap-2 rounded-full bg-[#111318] px-6 py-3.5 font-[family-name:var(--font-display)] text-sm font-bold text-white transition hover:bg-[#262B36] disabled:opacity-50"
-                >
-                  <Link2 className="h-4 w-4" />
-                  {submitting ? "Generando link..." : "Generar link de la sala"}
-                </button>
+                <div className="mt-1 flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#111318] px-5 py-3.5 font-[family-name:var(--font-display)] text-sm font-bold text-white transition hover:bg-[#262B36] disabled:opacity-50"
+                  >
+                    <Link2 className="h-4 w-4" />
+                    {submitting ? "Generando..." : "Generar link de la sala"}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => createSession(true)}
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-[#111318]/20 bg-[#FCE895] px-5 py-3.5 font-[family-name:var(--font-display)] text-sm font-bold text-[#111318] transition hover:bg-[#F5D75E] disabled:opacity-50"
+                  >
+                    <QrCode className="h-4 w-4" />
+                    QR
+                  </button>
+                </div>
               ) : (
                 <div className="space-y-3 rounded-[22px] border border-[#111318]/15 bg-[#CBEFD8] p-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-[#111318]">
-                      ¡Link listo! Compártelo con tu grupo:
+                      ¡Sala lista! Invita por link o QR:
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setCreatedRoomId(null)}
-                      className="text-[11px] font-semibold text-[#111318]/65 underline hover:text-[#111318]"
-                    >
-                      Crear otro
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowQr((v) => !v)}
+                        className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#111318] hover:bg-[#F8F6F0]"
+                      >
+                        <QrCode className="h-3 w-3" />
+                        {showQr ? "Ocultar QR" : "Ver QR"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCreatedRoomId(null);
+                          setShowQr(false);
+                        }}
+                        className="text-[11px] font-semibold text-[#111318]/65 underline hover:text-[#111318]"
+                      >
+                        Crear otro
+                      </button>
+                    </div>
                   </div>
+
+                  {showQr && (
+                    <div className="flex flex-col items-center gap-1.5 rounded-2xl bg-white/80 p-3">
+                      <QrCodeSvg payload={shareableUrl} sizeClass="h-32 w-32" />
+                      <span className="text-[11px] font-medium text-[#111318]/70">
+                        Escanea para unirte directo a la sala
+                      </span>
+                    </div>
+                  )}
 
                   <div className="flex items-center gap-2 rounded-full border border-[#111318]/15 bg-white px-3 py-1.5">
                     <span className="min-w-0 flex-1 truncate font-mono text-xs font-semibold text-[#111318]">

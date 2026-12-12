@@ -68,10 +68,10 @@ export function DemoToolbar({
         <div className="flex items-center gap-3">
           <Link
             href="/"
-            className="inline-flex items-center rounded-full bg-[#111318] px-4 py-1.5 font-[family-name:var(--font-display)] text-sm font-extrabold tracking-tight text-white transition hover:bg-[#262B36]"
-            title="Volver al inicio"
+            className="font-[family-name:var(--font-brand)] text-2xl leading-none tracking-[-0.04em] text-[#111318] uppercase transition-opacity hover:opacity-75"
+            title="Volver al inicio de Parkin"
           >
-            Parkin
+            PARKIN
           </Link>
 
           <div className="min-w-0">
