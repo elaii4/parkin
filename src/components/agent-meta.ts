@@ -1,9 +1,10 @@
 /**
  * =============================================================================
- * METADATOS VISUALES DE AGENTES Y FASES — PERSONA 1 (FRONTEND)
+ * METADATOS VISUALES BENTO (PASTEL ALTO CONTRASTE) — PERSONA 1 (FRONTEND)
  * =============================================================================
- * Centraliza nombres, colores, badges y orden de fases para que ChatPanel,
- * AgentPanel y DemoToolbar mantengan coherencia visual sin duplicar lógica.
+ * Paleta oficial del rediseño Bento UI sobre fondo blanco hueso (#F8F6F0):
+ *   - Cero sombras pesadas: contraste por bloques de color pastel + texto #111318
+ *   - Cada agente tiene su color pastel característico + personaje pixel-art
  * =============================================================================
  */
 
@@ -12,46 +13,56 @@ import type { AgentRole, RoomPhase } from "@/lib/types";
 export interface AgentVisualMeta {
   label: string;
   shortDesc: string;
+  /** Fondo pastel de tarjeta Bento. */
+  cardBgClass: string;
+  /** Etiqueta/píldora de alto contraste. */
   badgeClass: string;
+  /** Burbuja en el chat grupal. */
   bubbleClass: string;
+  /** Punto indicador de estado. */
   dotClass: string;
 }
 
 export const AGENT_META: Record<AgentRole, AgentVisualMeta> = {
   ENCUESTADOR: {
     label: "Encuestador",
-    shortDesc: "Extrae preferencias, vetos y persigue rezagados",
-    badgeClass: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-    bubbleClass: "bg-sky-950/50 border-sky-500/30",
-    dotClass: "bg-sky-400",
+    shortDesc: "Extrae presupuesto, zona, vibe, hora y vetos del chat",
+    cardBgClass: "bg-[#D5E6FF] border-[#111318]/10",
+    badgeClass: "bg-[#D5E6FF] text-[#111318] border-[#111318]/15",
+    bubbleClass: "bg-[#E7F0FF] border-[#111318]/10",
+    dotClass: "bg-[#4BA3E3]",
   },
   PLANIFICADOR: {
     label: "Planificador",
     shortDesc: "Algoritmo ponderado (35/30/20/15) + vetos duros",
-    badgeClass: "bg-violet-500/15 text-violet-300 border-violet-500/30",
-    bubbleClass: "bg-violet-950/50 border-violet-500/30",
-    dotClass: "bg-violet-400",
+    cardBgClass: "bg-[#E7DCFF] border-[#111318]/10",
+    badgeClass: "bg-[#E7DCFF] text-[#111318] border-[#111318]/15",
+    bubbleClass: "bg-[#F1EBFF] border-[#111318]/10",
+    dotClass: "bg-[#9E7BFF]",
   },
   RESERVADOR: {
     label: "Reservador",
-    shortDesc: "Confirma mesa, código PK y genera .ics",
-    badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-    bubbleClass: "bg-amber-950/50 border-amber-500/30",
-    dotClass: "bg-amber-400",
+    shortDesc: "Confirma mesa, código PK y descarga .ics",
+    cardBgClass: "bg-[#FCE895] border-[#111318]/10",
+    badgeClass: "bg-[#FCE895] text-[#111318] border-[#111318]/15",
+    bubbleClass: "bg-[#FDF3C4] border-[#111318]/10",
+    dotClass: "bg-[#E6C245]",
   },
   COBRADOR: {
     label: "Cobrador",
-    shortDesc: "Split, QR individuales y seguimiento a morosos",
-    badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-    bubbleClass: "bg-emerald-950/50 border-emerald-500/30",
-    dotClass: "bg-emerald-400",
+    shortDesc: "Split equitativo/editable, QR y nudge a morosos",
+    cardBgClass: "bg-[#CBEFD8] border-[#111318]/10",
+    badgeClass: "bg-[#CBEFD8] text-[#111318] border-[#111318]/15",
+    bubbleClass: "bg-[#E2F7EA] border-[#111318]/10",
+    dotClass: "bg-[#46C27E]",
   },
   SISTEMA: {
     label: "Sistema",
-    shortDesc: "Estado de sala y orquestación",
-    badgeClass: "bg-slate-500/15 text-slate-300 border-slate-500/30",
-    bubbleClass: "bg-slate-900/70 border-slate-700",
-    dotClass: "bg-slate-400",
+    shortDesc: "Orquestación y estado de la sala",
+    cardBgClass: "bg-[#FAD8EA] border-[#111318]/10",
+    badgeClass: "bg-[#FAD8EA] text-[#111318] border-[#111318]/15",
+    bubbleClass: "bg-[#FDECF5] border-[#111318]/10",
+    dotClass: "bg-[#F57DB0]",
   },
 };
 
@@ -61,18 +72,16 @@ export const PHASE_STEPS: Array<{
   agent: AgentRole;
 }> = [
   { phase: "POLLING", label: "Encuesta", agent: "ENCUESTADOR" },
-  { phase: "PLANNING", label: "Plan Ponderado", agent: "PLANIFICADOR" },
+  { phase: "PLANNING", label: "Ponderado", agent: "PLANIFICADOR" },
   { phase: "RESERVING", label: "Reserva", agent: "RESERVADOR" },
   { phase: "COLLECTING", label: "Cobro", agent: "COBRADOR" },
   { phase: "DONE", label: "¡Ya quedó!", agent: "SISTEMA" },
 ];
 
-/** Retorna el índice numérico de la fase para calcular progreso en el stepper. */
 export function getPhaseIndex(phase: RoomPhase): number {
   return PHASE_STEPS.findIndex((s) => s.phase === phase);
 }
 
-/** Formatea una marca ISO a hora corta local (HH:MM). */
 export function formatShortTime(iso: string): string {
   try {
     return new Date(iso).toLocaleTimeString("es-PA", {

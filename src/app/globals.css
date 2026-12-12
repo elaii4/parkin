@@ -6,10 +6,10 @@
   --font-mono: var(--font-mono), ui-monospace, monospace;
 }
 
-/* Scrollbar sutil para paneles de chat y trazas de agentes */
+/* Scrollbar sutil adaptado al fondo blanco hueso */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+  scrollbar-color: rgba(17, 19, 24, 0.18) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -22,10 +22,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
+  background: rgba(17, 19, 24, 0.18);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.45);
+  background: rgba(17, 19, 24, 0.35);
 }

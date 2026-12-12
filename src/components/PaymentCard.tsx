@@ -1,16 +1,9 @@
 /**
  * =============================================================================
- * TARJETA DE COBRO, SPLIT, QR Y MOROSOS — PERSONA 1 (FRONTEND)
+ * TARJETA BENTO DE COBRO, SPLIT, QR Y MOROSOS — PERSONA 1 (FRONTEND)
  * =============================================================================
- * QUÉ HACE:
- *   Renderiza el flujo del Agente Cobrador:
- *     1. Permite ajustar subtotal, propina (0% / 10% / 15%) y alternar entre
- *        split equitativo o montos editables por persona.
- *     2. Muestra un QR visual determinístico (SVG sin dependencias externas)
- *        y link de pago individual por participante.
- *     3. Lleva el tracker de progreso hasta el 100% ("¡Ya quedó!") con botón
- *        "Ya pagué" por invitado y botón "Recordar a morosos" que dispara el
- *        nudge selectivo del Cobrador.
+ * Tarjeta pastel verde menta (#CBEFD8) con el personaje pixel-art del Cobrador,
+ * split equitativo/editable, propina, QR SVG determinístico y botones píldora.
  * =============================================================================
  */
 
@@ -20,12 +13,12 @@ import { useState } from "react";
 import {
   BellRing,
   CheckCircle2,
-  CreditCard,
   QrCode,
   SlidersHorizontal,
   X,
 } from "lucide-react";
 import type { ParticipantPayment, PaymentPlan, RoomActionPayload } from "@/lib/types";
+import { AgentDotSprite, OrganicBlobShape } from "./AgentDotSprite";
 
 interface PaymentCardProps {
   paymentPlan: PaymentPlan;
@@ -33,10 +26,7 @@ interface PaymentCardProps {
   onAction: (action: RoomActionPayload) => Promise<void>;
 }
 
-/**
- * Genera una matriz visual estilo QR determinística a partir del payload
- * (sin llamadas externas ni librerías pesadas) para la demostración en vivo.
- */
+/** Matriz visual estilo QR determinística sin dependencias externas. */
 function DeterministicQrSvg({ payload }: { payload: string }) {
   const size = 15;
   let hash = 2166136261;
@@ -48,7 +38,6 @@ function DeterministicQrSvg({ payload }: { payload: string }) {
   const cells: Array<{ x: number; y: number }> = [];
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      // Esquinas fijas tipo finder-pattern
       const inTopLeft = x < 4 && y < 4;
       const inTopRight = x >= size - 4 && y < 4;
       const inBottomLeft = x < 4 && y >= size - 4;
@@ -57,24 +46,20 @@ function DeterministicQrSvg({ payload }: { payload: string }) {
         const lx = inTopRight ? x - (size - 4) : x;
         const ly = inBottomLeft ? y - (size - 4) : y;
         const isBorder = lx === 0 || ly === 0 || lx === 3 || ly === 3;
-        const isCenter = lx === 1 || lx === 2 ? ly === 1 || ly === 2 : false;
-        if (isBorder || (isCenter && lx === 1 && ly === 1)) {
-          cells.push({ x, y });
-        }
+        const isCenter = lx === 1 && ly === 1;
+        if (isBorder || isCenter) cells.push({ x, y });
         continue;
       }
 
       const bit = ((hash >>> ((x * 7 + y * 13) % 24)) ^ (x * y + payload.length)) & 1;
-      if (bit === 1) {
-        cells.push({ x, y });
-      }
+      if (bit === 1) cells.push({ x, y });
     }
   }
 
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
-      className="h-36 w-36 rounded-lg bg-white p-2"
+      className="h-36 w-36 rounded-2xl border border-[#111318]/15 bg-white p-2.5"
       role="img"
       aria-label={`Código QR de pago: ${payload}`}
     >
@@ -85,7 +70,7 @@ function DeterministicQrSvg({ payload }: { payload: string }) {
           y={c.y}
           width={1}
           height={1}
-          fill="#0B0E14"
+          fill="#111318"
         />
       ))}
     </svg>
@@ -130,82 +115,88 @@ export function PaymentCard({ paymentPlan, busy, onAction }: PaymentCardProps) {
   }
 
   return (
-    <div className="space-y-3 rounded-2xl border border-emerald-500/30 bg-[#141A25] p-4">
-      {/* Encabezado y progreso */}
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-2">
-            <CreditCard className="h-4 w-4 text-emerald-400" />
-            <h3 className="font-[family-name:var(--font-display)] text-sm font-semibold text-white">
+    <div className="relative space-y-3 overflow-hidden rounded-[28px] border border-[#111318]/10 bg-[#CBEFD8] p-4">
+      <OrganicBlobShape
+        fill="#A9E3BF"
+        className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 opacity-75"
+      />
+
+      {/* Encabezado */}
+      <div className="relative z-10 flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#111318]/10 bg-white">
+            <AgentDotSprite role="COBRADOR" size={28} />
+          </div>
+          <div>
+            <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-[#111318]">
               Tracker del Cobrador
             </h3>
+            <p className="text-xs text-[#111318]/75">
+              Total{" "}
+              <span className="font-mono font-bold text-[#111318]">
+                ${paymentPlan.total.toFixed(2)} {paymentPlan.currency}
+              </span>{" "}
+              · {paymentPlan.tipPercent}% propina
+            </p>
           </div>
-          <p className="mt-0.5 text-xs text-slate-400">
-            Total{" "}
-            <span className="font-mono font-semibold text-white">
-              ${paymentPlan.total.toFixed(2)} {paymentPlan.currency}
-            </span>{" "}
-            ({paymentPlan.splitMode === "EQUAL" ? "Equitativo" : "Personalizado"} ·{" "}
-            {paymentPlan.tipPercent}% propina)
-          </p>
         </div>
 
         <button
           type="button"
           onClick={() => setEditing((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-white/10"
+          className="inline-flex items-center gap-1 rounded-full border border-[#111318]/15 bg-white px-3 py-1 text-[11px] font-bold text-[#111318] transition hover:bg-[#F8F6F0]"
         >
           <SlidersHorizontal className="h-3 w-3" />
-          {editing ? "Cancelar" : "Ajustar split"}
+          {editing ? "Cancelar" : "Ajustar"}
         </button>
       </div>
 
-      {/* Barra de progreso de pagos */}
-      <div className="space-y-1">
-        <div className="flex justify-between text-[11px]">
-          <span className="text-slate-400">
+      {/* Progreso de pagos */}
+      <div className="relative z-10 space-y-1">
+        <div className="flex justify-between text-[11px] font-semibold text-[#111318]">
+          <span>
             {paidCount} de {totalCount} pagados
           </span>
-          <span className="font-mono font-semibold text-emerald-300">
-            {progressPct}%
-          </span>
+          <span className="font-mono font-bold">{progressPct}%</span>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-white/10">
+        <div className="h-2.5 overflow-hidden rounded-full bg-white/80">
           <div
-            className="h-full rounded-full bg-emerald-400 transition-all duration-500"
+            className="h-full rounded-full bg-[#111318] transition-all duration-500"
             style={{ width: `${progressPct}%` }}
           />
         </div>
       </div>
 
-      {/* Editor inline de subtotal, propina y montos personalizados */}
+      {/* Editor inline de split */}
       {editing && (
-        <div className="space-y-3 rounded-xl border border-white/10 bg-[#0E131D] p-3 text-xs">
+        <div className="relative z-10 space-y-3 rounded-[20px] border border-[#111318]/10 bg-white p-3.5 text-xs">
           <div className="grid grid-cols-2 gap-2">
             <label className="space-y-1">
-              <span className="text-slate-400">Subtotal ({paymentPlan.currency})</span>
+              <span className="font-semibold text-[#111318]">
+                Subtotal ({paymentPlan.currency})
+              </span>
               <input
                 type="number"
                 min={1}
                 step="0.5"
                 value={subtotal}
                 onChange={(e) => setSubtotal(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#161C29] px-2.5 py-1.5 font-mono text-white outline-none focus:border-emerald-400"
+                className="w-full rounded-xl border border-[#111318]/15 bg-[#F8F6F0] px-2.5 py-1.5 font-mono font-semibold text-[#111318] outline-none focus:border-[#111318]"
               />
             </label>
 
             <div className="space-y-1">
-              <span className="text-slate-400">Propina</span>
+              <span className="font-semibold text-[#111318]">Propina</span>
               <div className="flex gap-1">
                 {[0, 10, 15].map((pct) => (
                   <button
                     key={pct}
                     type="button"
                     onClick={() => setTipPercent(pct)}
-                    className={`flex-1 rounded-lg border py-1.5 font-mono font-semibold transition ${
+                    className={`flex-1 rounded-full border py-1.5 font-mono text-[11px] font-bold transition ${
                       tipPercent === pct
-                        ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200"
-                        : "border-white/10 bg-[#161C29] text-slate-400"
+                        ? "border-[#111318] bg-[#111318] text-white"
+                        : "border-[#111318]/15 bg-[#F8F6F0] text-[#111318]"
                     }`}
                   >
                     {pct}%
@@ -219,10 +210,10 @@ export function PaymentCard({ paymentPlan, busy, onAction }: PaymentCardProps) {
             <button
               type="button"
               onClick={() => setSplitMode("EQUAL")}
-              className={`flex-1 rounded-lg border py-1.5 font-medium ${
+              className={`flex-1 rounded-full border py-1.5 font-bold ${
                 splitMode === "EQUAL"
-                  ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
-                  : "border-white/10 text-slate-400"
+                  ? "border-[#111318] bg-[#111318] text-white"
+                  : "border-[#111318]/15 bg-[#F8F6F0] text-[#111318]"
               }`}
             >
               Equitativo
@@ -230,13 +221,13 @@ export function PaymentCard({ paymentPlan, busy, onAction }: PaymentCardProps) {
             <button
               type="button"
               onClick={() => setSplitMode("CUSTOM")}
-              className={`flex-1 rounded-lg border py-1.5 font-medium ${
+              className={`flex-1 rounded-full border py-1.5 font-bold ${
                 splitMode === "CUSTOM"
-                  ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
-                  : "border-white/10 text-slate-400"
+                  ? "border-[#111318] bg-[#111318] text-white"
+                  : "border-[#111318]/15 bg-[#F8F6F0] text-[#111318]"
               }`}
             >
-              Editable por persona
+              Por persona
             </button>
           </div>
 
@@ -247,7 +238,9 @@ export function PaymentCard({ paymentPlan, busy, onAction }: PaymentCardProps) {
                   key={it.participantId}
                   className="flex items-center justify-between gap-2"
                 >
-                  <span className="text-slate-300">{it.participantName}</span>
+                  <span className="font-medium text-[#111318]">
+                    {it.participantName}
+                  </span>
                   <input
                     type="number"
                     min={0}
@@ -259,7 +252,7 @@ export function PaymentCard({ paymentPlan, busy, onAction }: PaymentCardProps) {
                         [it.participantId]: e.target.value,
                       }))
                     }
-                    className="w-24 rounded-lg border border-white/10 bg-[#161C29] px-2 py-1 text-right font-mono text-white outline-none focus:border-emerald-400"
+                    className="w-24 rounded-xl border border-[#111318]/15 bg-[#F8F6F0] px-2.5 py-1 text-right font-mono font-semibold text-[#111318] outline-none focus:border-[#111318]"
                   />
                 </div>
               ))}
@@ -270,35 +263,35 @@ export function PaymentCard({ paymentPlan, busy, onAction }: PaymentCardProps) {
             type="button"
             disabled={busy}
             onClick={handleSaveSplit}
-            className="w-full rounded-lg bg-emerald-500 py-1.5 font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-40"
+            className="w-full rounded-full bg-[#111318] py-2 font-bold text-white transition hover:bg-[#262B36] disabled:opacity-40"
           >
             Aplicar nuevo split
           </button>
         </div>
       )}
 
-      {/* Lista de pagos por invitado */}
-      <div className="space-y-2">
+      {/* Lista de pagos */}
+      <div className="relative z-10 space-y-2">
         {paymentPlan.items.map((item) => {
           const isPaid = item.status === "PAID";
           return (
             <div
               key={item.participantId}
-              className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
+              className={`flex items-center justify-between gap-2 rounded-[18px] border px-3.5 py-2.5 ${
                 isPaid
-                  ? "border-emerald-500/30 bg-emerald-500/10"
-                  : "border-white/10 bg-[#0F131D]"
+                  ? "border-[#111318]/15 bg-white/95"
+                  : "border-[#111318]/10 bg-white"
               }`}
             >
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-white">
+                <p className="truncate text-xs font-bold text-[#111318]">
                   {item.participantName}
                 </p>
-                <p className="font-mono text-[11px] text-slate-400">
+                <p className="font-mono text-[11px] font-semibold text-[#111318]/65">
                   ${item.amount.toFixed(2)} {paymentPlan.currency}
                   {item.reminderCount > 0 && !isPaid && (
-                    <span className="ml-1.5 text-amber-300">
-                      · {item.reminderCount} recordatorio(s)
+                    <span className="ml-1.5 rounded-full bg-[#FCE895] px-1.5 py-0.5 text-[10px] text-[#111318]">
+                      {item.reminderCount} nudge
                     </span>
                   )}
                 </p>
@@ -308,15 +301,14 @@ export function PaymentCard({ paymentPlan, busy, onAction }: PaymentCardProps) {
                 <button
                   type="button"
                   onClick={() => setQrItem(item)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[11px] text-slate-300 transition hover:bg-white/10"
-                  title="Ver QR individual"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#111318]/15 bg-[#F8F6F0] px-2.5 py-1 text-[11px] font-bold text-[#111318] transition hover:bg-[#EFECE4]"
                 >
                   <QrCode className="h-3.5 w-3.5" />
                   QR
                 </button>
 
                 {isPaid ? (
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#CBEFD8] px-3 py-1 text-[11px] font-bold text-[#111318]">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Pagado
                   </span>
@@ -327,7 +319,7 @@ export function PaymentCard({ paymentPlan, busy, onAction }: PaymentCardProps) {
                     onClick={() =>
                       onAction({ type: "MARK_PAID", participantId: item.participantId })
                     }
-                    className="rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-40"
+                    className="rounded-full bg-[#111318] px-3 py-1 text-[11px] font-bold text-white transition hover:bg-[#262B36] disabled:opacity-40"
                   >
                     Ya pagué
                   </button>
@@ -338,31 +330,31 @@ export function PaymentCard({ paymentPlan, busy, onAction }: PaymentCardProps) {
         })}
       </div>
 
-      {/* Botón de recordatorio selectivo a morosos */}
+      {/* Recordatorio a morosos */}
       {pendingCount > 0 && (
         <button
           type="button"
           disabled={busy}
           onClick={() => onAction({ type: "NUDGE_UNPAID" })}
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/20 disabled:opacity-40"
+          className="relative z-10 flex w-full items-center justify-center gap-1.5 rounded-full bg-[#111318] py-2.5 text-xs font-bold text-[#FCE895] transition hover:bg-[#262B36] disabled:opacity-40"
         >
           <BellRing className="h-3.5 w-3.5" />
           Cobrador: recordar solo a los {pendingCount} pendientes
         </button>
       )}
 
-      {/* Modal compacto de QR individual */}
+      {/* Modal QR */}
       {qrItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-xs rounded-2xl border border-white/15 bg-[#121723] p-5 text-center shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111318]/45 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-xs rounded-[28px] border border-[#111318]/15 bg-[#F8F6F0] p-5 text-center">
             <div className="mb-3 flex items-center justify-between">
-              <span className="text-xs font-semibold text-emerald-300">
+              <span className="text-xs font-bold text-[#111318]">
                 QR de Pago — {qrItem.participantName}
               </span>
               <button
                 type="button"
                 onClick={() => setQrItem(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                className="rounded-full bg-white p-1.5 text-[#111318] hover:bg-[#EFECE4]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -370,10 +362,10 @@ export function PaymentCard({ paymentPlan, busy, onAction }: PaymentCardProps) {
             <div className="flex justify-center">
               <DeterministicQrSvg payload={qrItem.qrPayload} />
             </div>
-            <p className="mt-3 font-mono text-lg font-bold text-white">
+            <p className="mt-3 font-mono text-2xl font-extrabold text-[#111318]">
               ${qrItem.amount.toFixed(2)} {paymentPlan.currency}
             </p>
-            <p className="mt-1 break-all font-mono text-[10px] text-slate-400">
+            <p className="mt-1 break-all font-mono text-[10px] text-[#111318]/60">
               {qrItem.paymentUrl}
             </p>
           </div>

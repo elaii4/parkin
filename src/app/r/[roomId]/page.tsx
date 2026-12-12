@@ -1,19 +1,11 @@
 /**
  * =============================================================================
- * WORKSPACE DE SALA EN TIEMPO REAL (/r/[roomId]) — PERSONA 1 (FRONTEND)
+ * WORKSPACE BENTO DE SALA EN TIEMPO REAL (/r/[roomId]) — PERSONA 1 (FRONTEND)
  * =============================================================================
  * QUÉ HACE:
- *   Orquesta la experiencia principal en 2 columnas:
- *     - Barra superior (`DemoToolbar`): link compartible, switcher de perfiles
- *       y controles rápidos de demo.
- *     - Columna izquierda (`ChatPanel`): conversación grupal con los 4 agentes.
- *     - Columna derecha (`AgentPanel`): stepper, preferencias, algoritmo
- *       ponderado, reserva `.ics`, cobrador/QR y log en vivo.
- *
- * SINCRONIZACIÓN SIN WEBSOCKETS:
- *   Realiza polling ligero cada `1500ms` sobre `GET /api/rooms/[roomId]`
- *   (o `localStorage` cuando corre en modo fallback local), evitando complejidad
- *   de sockets en Vercel serverless.
+ *   Contenedor principal en fondo blanco hueso (#F8F6F0) con cuadrícula limpia
+ *   de 12 columnas (ChatPanel 7 cols + AgentPanel 5 cols), barra superior
+ *   `DemoToolbar`, ingreso de invitados sin login y polling cada 1.5 segundos.
  * =============================================================================
  */
 
@@ -51,7 +43,6 @@ export default function RoomWorkspacePage({
   const [activeParticipantId, setActiveParticipantId] = useState<string>("");
   const [newGuestName, setNewGuestName] = useState("");
 
-  /** Sincroniza el estado de la sala desde el backend real o el fallback local. */
   const fetchRoomState = useCallback(async () => {
     try {
       const res = await getRoom(roomId);
@@ -72,14 +63,12 @@ export default function RoomWorkspacePage({
     }
   }, [roomId]);
 
-  // Carga inicial + polling cada 1.5 segundos para links compartibles entre dispositivos
   useEffect(() => {
     fetchRoomState();
     const timer = setInterval(fetchRoomState, POLLING_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [fetchRoomState]);
 
-  /** Envía un mensaje del usuario activo y actualiza inmediatamente la UI. */
   async function handleSendMessage(content: string) {
     if (!room) return;
     const sender =
@@ -103,7 +92,6 @@ export default function RoomWorkspacePage({
     }
   }
 
-  /** Ejecuta acciones de control de flujo o demo sobre la sala. */
   async function handleAction(action: RoomActionPayload) {
     if (!room) return;
     setBusy(true);
@@ -111,7 +99,6 @@ export default function RoomWorkspacePage({
       const res = await dispatchRoomAction(room.id, action);
       setBackendMode(res.mode);
       setRoom(res.data);
-      // Si se unió un invitado nuevo, seleccionarlo como hablante activo
       if (action.type === "JOIN_GUEST") {
         const added = res.data.participants.find(
           (p) => p.name.toLowerCase() === action.name.trim().toLowerCase()
@@ -135,8 +122,8 @@ export default function RoomWorkspacePage({
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0B0E14] text-slate-300">
-        <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#FF5A36]" />
+      <div className="flex min-h-screen items-center justify-center bg-[#F8F6F0] text-[#111318]">
+        <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#111318]" />
         Cargando sala de Parkin...
       </div>
     );
@@ -144,17 +131,17 @@ export default function RoomWorkspacePage({
 
   if (!room) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0B0E14] p-6 text-center">
-        <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-white">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#F8F6F0] p-6 text-center">
+        <h1 className="font-[family-name:var(--font-display)] text-2xl font-extrabold text-[#111318]">
           Sala no encontrada
         </h1>
-        <p className="max-w-md text-sm text-slate-400">
+        <p className="max-w-md text-sm text-[#111318]/65">
           Esta sala no existe todavía en este navegador (si estás en modo Demo
           Local) o ya expiró en Redis.
         </p>
         <Link
           href="/"
-          className="inline-flex items-center gap-2 rounded-xl bg-[#FF5A36] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#FF6E4E]"
+          className="inline-flex items-center gap-2 rounded-full bg-[#111318] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#262B36]"
         >
           <ArrowLeft className="h-4 w-4" />
           Crear un nuevo Parkin
@@ -168,7 +155,7 @@ export default function RoomWorkspacePage({
     room.participants[0];
 
   return (
-    <div className="min-h-screen bg-[#0B0E14]">
+    <div className="min-h-screen bg-[#F8F6F0] text-[#111318]">
       <DemoToolbar
         room={room}
         activeParticipantId={activeParticipant.id}
@@ -180,20 +167,20 @@ export default function RoomWorkspacePage({
 
       {error && (
         <div className="mx-auto max-w-[1440px] px-4 pt-3">
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+          <div className="rounded-2xl border border-[#111318]/15 bg-[#FFD6DC] px-4 py-2 text-xs font-semibold text-[#111318]">
             {error}
           </div>
         </div>
       )}
 
-      {/* Barra discreta para que un invitado externo que entró por link se una sin login */}
+      {/* Barra discreta para unirse por link sin crear cuenta */}
       <div className="mx-auto max-w-[1440px] px-4 pt-3">
         <form
           onSubmit={handleJoinGuest}
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/5 bg-[#101520] px-3 py-2 text-xs"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-full border border-[#111318]/10 bg-white px-4 py-2 text-xs"
         >
-          <span className="text-slate-400">
-            ¿Alguien más entró por el link compartible? Puede sumarse sin crear cuenta:
+          <span className="font-medium text-[#111318]/70">
+            ¿Alguien más entró por el link compartible? Se suma sin login:
           </span>
           <div className="flex items-center gap-2">
             <input
@@ -201,12 +188,12 @@ export default function RoomWorkspacePage({
               value={newGuestName}
               onChange={(e) => setNewGuestName(e.target.value)}
               placeholder="Nombre del invitado"
-              className="rounded-lg border border-white/10 bg-[#0B0E14] px-2.5 py-1 text-xs text-white placeholder:text-slate-500 outline-none focus:border-[#FF5A36]"
+              className="rounded-full border border-[#111318]/15 bg-[#F8F6F0] px-3 py-1 text-xs font-medium text-[#111318] placeholder:text-[#111318]/45 outline-none focus:border-[#111318]"
             />
             <button
               type="submit"
               disabled={busy || !newGuestName.trim()}
-              className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 font-medium text-white transition hover:bg-white/20 disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-full bg-[#111318] px-3.5 py-1 font-bold text-white transition hover:bg-[#262B36] disabled:opacity-40"
             >
               <UserPlus className="h-3.5 w-3.5" />
               Unirse
@@ -215,7 +202,7 @@ export default function RoomWorkspacePage({
         </form>
       </div>
 
-      {/* Layout principal 2 columnas: Chat (izq) + Panel en Vivo de Agentes (der) */}
+      {/* Cuadrícula Bento principal: Chat (7 cols) + Panel en Vivo (5 cols) */}
       <main className="mx-auto grid max-w-[1440px] gap-4 p-4 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <ChatPanel

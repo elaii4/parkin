@@ -1,14 +1,11 @@
 /**
  * =============================================================================
- * BARRA DE DEMO Y CONTROL DE PARTICIPANTES — PERSONA 1 (FRONTEND)
+ * BARRA DE DEMO BENTO Y CONTROL DE PARTICIPANTES — PERSONA 1 (FRONTEND)
  * =============================================================================
  * QUÉ HACE:
- *   1. Muestra el título del Parkin, ciudad y estado de conexión (API Real vs Demo).
- *   2. Permite copiar el link compartible (`/r/[roomId]`) sin login.
- *   3. Permite cambiar instantáneamente de identidad (Organizador / Invitados)
- *      para demostrar la conversación multi-usuario desde una sola pantalla.
- *   4. Expone botones de aceleración para la demo en vivo (Simular respuestas,
- *      Enviar nudge a rezagados y Cerrar encuesta por timeout).
+ *   Barra superior limpia en blanco hueso/blanco con botones en forma de
+ *   píldora (`rounded-full`), cero sombras pesadas, switcher rápido de perfiles
+ *   y controles de aceleración para la demo en vivo.
  * =============================================================================
  */
 
@@ -65,28 +62,26 @@ export function DemoToolbar({
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0F131C]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-20 border-b border-[#111318]/10 bg-[#F8F6F0]/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3">
         {/* Identidad de la sala y estado de conexión */}
         <div className="flex items-center gap-3">
           <Link
             href="/"
-            className="flex items-center gap-2 rounded-lg bg-[#FF5A36]/15 px-2.5 py-1.5 font-[family-name:var(--font-display)] text-sm font-bold tracking-tight text-[#FF7A5C] transition hover:bg-[#FF5A36]/25"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#111318] px-3.5 py-1.5 font-[family-name:var(--font-display)] text-xs font-bold tracking-tight text-[#FCE895] transition hover:bg-[#262B36]"
           >
-            <Sparkles className="h-4 w-4" />
+            <Sparkles className="h-3.5 w-3.5" />
             Parkin
           </Link>
 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="truncate font-[family-name:var(--font-display)] text-base font-semibold text-white">
+              <h1 className="truncate font-[family-name:var(--font-display)] text-base font-bold text-[#111318]">
                 {room.title}
               </h1>
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                  backendMode === "live"
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                    : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                className={`inline-flex items-center gap-1 rounded-full border border-[#111318]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#111318] ${
+                  backendMode === "live" ? "bg-[#CBEFD8]" : "bg-[#FCE895]"
                 }`}
                 title={
                   backendMode === "live"
@@ -102,25 +97,25 @@ export function DemoToolbar({
                 {backendMode === "live" ? "API Real" : "Demo Local"}
               </span>
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs font-medium text-[#111318]/60">
               {room.city} · {room.targetDate} · {room.participants.length} personas
             </p>
           </div>
         </div>
 
-        {/* Selector rápido de persona (para demo en 1 pantalla) + Link compartible */}
+        {/* Selector rápido de persona + Link compartible + Controles de encuesta */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#161B26] px-2.5 py-1.5">
-            <Users className="h-3.5 w-3.5 text-slate-400" />
-            <span className="text-xs text-slate-400">Hablando como:</span>
+          <div className="flex items-center gap-1.5 rounded-full border border-[#111318]/15 bg-white px-3.5 py-1.5">
+            <Users className="h-3.5 w-3.5 text-[#111318]/60" />
+            <span className="text-xs text-[#111318]/60">Como:</span>
             <select
               aria-label="Cambiar perfil activo en el chat"
               value={activeParticipantId}
               onChange={(e) => onSelectParticipant(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-white outline-none"
+              className="bg-transparent text-xs font-bold text-[#111318] outline-none"
             >
               {room.participants.map((p) => (
-                <option key={p.id} value={p.id} className="bg-[#161B26] text-white">
+                <option key={p.id} value={p.id}>
                   {p.name} {p.isOrganizer ? "(Org)" : ""}
                 </option>
               ))}
@@ -130,30 +125,28 @@ export function DemoToolbar({
           <button
             type="button"
             onClick={handleCopyLink}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#161B26] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-white/25 hover:bg-[#1E2534]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#111318]/15 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#111318] transition hover:bg-[#EFECE4]"
           >
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5 text-emerald-400" />
+                <Check className="h-3.5 w-3.5 text-emerald-700" />
                 Link copiado
               </>
             ) : (
               <>
-                <Copy className="h-3.5 w-3.5 text-slate-400" />
+                <Copy className="h-3.5 w-3.5 text-[#111318]/60" />
                 Copiar link
               </>
             )}
           </button>
 
-          {/* Controles rápidos exclusivos durante la fase de Encuesta */}
           {room.phase === "POLLING" && (
-            <div className="flex items-center gap-1.5 border-l border-white/10 pl-2">
+            <div className="flex flex-wrap items-center gap-1.5 border-l border-[#111318]/10 pl-2">
               <button
                 type="button"
                 disabled={busy || pendingPollCount === 0}
                 onClick={() => onAction({ type: "SIMULATE_REPLIES" })}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/30 disabled:opacity-40"
-                title="Simula respuestas realistas de invitados pendientes"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#D5E6FF] px-3.5 py-1.5 text-xs font-bold text-[#111318] transition hover:bg-[#BFD8FF] disabled:opacity-40"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 Simular respuestas
@@ -163,8 +156,7 @@ export function DemoToolbar({
                 type="button"
                 disabled={busy || pendingPollCount === 0}
                 onClick={() => onAction({ type: "NUDGE_PENDING" })}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/20 disabled:opacity-40"
-                title="Dispara un recordatorio automático del Encuestador a los rezagados"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#FCE895] px-3 py-1.5 text-xs font-bold text-[#111318] transition hover:bg-[#F7DC6F] disabled:opacity-40"
               >
                 <BellRing className="h-3.5 w-3.5" />
                 Nudge ({pendingPollCount})
@@ -174,8 +166,7 @@ export function DemoToolbar({
                 type="button"
                 disabled={busy}
                 onClick={() => onAction({ type: "CLOSE_POLL" })}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF5A36] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#FF6E4E] disabled:opacity-40"
-                title="Cierra la encuesta inmediatamente y lanza al Planificador"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#111318] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#262B36] disabled:opacity-40"
               >
                 <FastForward className="h-3.5 w-3.5" />
                 Cerrar encuesta

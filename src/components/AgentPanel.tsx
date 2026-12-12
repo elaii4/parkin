@@ -1,19 +1,20 @@
 /**
  * =============================================================================
- * PANEL EN VIVO DE LOS 4 AGENTES — PERSONA 1 (FRONTEND)
+ * PANEL BENTO EN VIVO DE LOS 4 AGENTES — PERSONA 1 (FRONTEND)
  * =============================================================================
  * QUÉ HACE:
- *   Es el "cerebro visible" para el jurado en la columna derecha:
- *     1. Stepper de fases (POLLING -> PLANNING -> RESERVING -> COLLECTING -> DONE).
- *     2. Tabla estructurada de preferencias y vetos extraídos por el Encuestador.
- *     3. Tarjetas contextuales según la fase: ScoreCard, BookingCard, PaymentCard.
- *     4. Feed cronológico de eventos/handoffs (`room.agentLogs`).
+ *   Columna derecha modular en tarjetas Bento (`rounded-[28px]`, cero sombras):
+ *     1. Banner de celebración orgánica al completar el ciclo (`DONE`).
+ *     2. Stepper de fases con los personajes pixel-art (`AgentDotSprite`).
+ *     3. Tarjetas contextuales: PaymentCard, BookingCard, ScoreCard.
+ *     4. Matriz en vivo de preferencias/vetos capturados por el Encuestador.
+ *     5. Feed cronológico de eventos/handoffs de los agentes.
  * =============================================================================
  */
 
 "use client";
 
-import { Activity, CheckCircle2, Clock, PartyPopper, ShieldAlert } from "lucide-react";
+import { Activity, CheckCircle2, Clock, ShieldAlert } from "lucide-react";
 import type { RoomActionPayload, RoomState } from "@/lib/types";
 import {
   AGENT_META,
@@ -21,6 +22,7 @@ import {
   formatShortTime,
   getPhaseIndex,
 } from "./agent-meta";
+import { AgentDotSprite, OrganicScallopShape } from "./AgentDotSprite";
 import { ScoreCard } from "./ScoreCard";
 import { BookingCard } from "./BookingCard";
 import { PaymentCard } from "./PaymentCard";
@@ -33,37 +35,45 @@ interface AgentPanelProps {
 
 export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
   const currentPhaseIdx = getPhaseIndex(room.phase);
-  const respondedCount = room.participants.filter((p) => p.preferences.responded).length;
+  const respondedCount = room.participants.filter(
+    (p) => p.preferences.responded
+  ).length;
   const quorumPct = Math.round(
     (respondedCount / Math.max(1, room.participants.length)) * 100
   );
 
   return (
-    <aside className="flex h-[calc(100vh-88px)] min-h-[540px] flex-col gap-3 overflow-y-auto pr-1">
-      {/* 1. Banner de celebración cuando el ciclo cierra al 100% */}
+    <aside className="flex h-[calc(100vh-146px)] min-h-[540px] flex-col gap-3.5 overflow-y-auto pr-1">
+      {/* 1. Banner de celebración orgánica cuando el ciclo cierra al 100% */}
       {room.phase === "DONE" && (
-        <div className="flex items-center gap-3 rounded-2xl border border-emerald-400/40 bg-gradient-to-r from-emerald-500/20 via-emerald-500/10 to-transparent p-4">
-          <PartyPopper className="h-6 w-6 shrink-0 text-emerald-300" />
-          <div>
-            <p className="font-[family-name:var(--font-display)] text-base font-bold text-white">
+        <div className="relative flex items-center gap-3 overflow-hidden rounded-[28px] border border-[#111318]/10 bg-[#FAD8EA] p-4">
+          <OrganicScallopShape
+            fill="#F4B6D7"
+            className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 opacity-90"
+          />
+          <div className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#111318]/10 bg-white">
+            <AgentDotSprite role="SISTEMA" size={32} />
+          </div>
+          <div className="relative z-10">
+            <p className="font-[family-name:var(--font-display)] text-base font-extrabold text-[#111318]">
               ¿Se arma el parkin? ¡Ya quedó!
             </p>
-            <p className="text-xs text-emerald-200/80">
-              Preferencias consolidadas, lugar elegido por algoritmo ponderado,
-              mesa reservada y 100% de la cuenta saldada.
+            <p className="text-xs text-[#111318]/75">
+              Preferencias consolidadas, ganador ponderado, mesa reservada y
+              100% saldado.
             </p>
           </div>
         </div>
       )}
 
-      {/* 2. Stepper de la Máquina de Estados */}
-      <div className="rounded-2xl border border-white/10 bg-[#111622] p-4">
+      {/* 2. Stepper de la Máquina de Estados con personajes pixel-art */}
+      <div className="rounded-[28px] border border-[#111318]/10 bg-white p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-[family-name:var(--font-display)] text-sm font-semibold text-white">
+          <h2 className="font-[family-name:var(--font-display)] text-sm font-bold text-[#111318]">
             Orquestación Multi-Agente
           </h2>
-          <span className="font-mono text-[11px] text-slate-400">
-            Quórum: {quorumPct}% / {Math.round(room.quorumThreshold * 100)}%
+          <span className="rounded-full bg-[#F8F6F0] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#111318]">
+            Quórum {quorumPct}%
           </span>
         </div>
 
@@ -71,27 +81,29 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
           {PHASE_STEPS.map((step, idx) => {
             const isCompleted = idx < currentPhaseIdx || room.phase === "DONE";
             const isActive = idx === currentPhaseIdx && room.phase !== "DONE";
+            const meta = AGENT_META[step.agent];
             return (
               <div
                 key={step.phase}
-                className={`rounded-xl border px-2 py-2 text-center transition ${
+                className={`flex flex-col items-center gap-1 rounded-2xl border px-1.5 py-2 text-center transition ${
                   isCompleted
-                    ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
+                    ? "border-[#111318]/15 bg-[#CBEFD8] text-[#111318]"
                     : isActive
-                    ? "border-[#FF5A36]/60 bg-[#FF5A36]/15 text-white shadow-sm"
-                    : "border-white/5 bg-[#0C1018] text-slate-500"
+                    ? `border-[#111318] ${meta.cardBgClass} text-[#111318]`
+                    : "border-[#111318]/10 bg-[#F8F6F0] text-[#111318]/45"
                 }`}
               >
-                <div className="text-[10px] font-semibold leading-tight">
+                <AgentDotSprite role={step.agent} size={22} />
+                <span className="text-[10px] font-bold leading-tight">
                   {step.label}
-                </div>
+                </span>
               </div>
             );
           })}
         </div>
       </div>
 
-      {/* 3. Tarjetas dinámicas según el avance de los agentes */}
+      {/* 3. Tarjetas dinámicas según la fase actual */}
       {room.paymentPlan && (
         <PaymentCard
           paymentPlan={room.paymentPlan}
@@ -113,13 +125,18 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
         />
       )}
 
-      {/* 4. Matriz en vivo de Preferencias y Vetos extraídos por el Encuestador */}
-      <div className="rounded-2xl border border-white/10 bg-[#111622] p-4">
-        <div className="mb-2.5 flex items-center justify-between">
-          <h3 className="font-[family-name:var(--font-display)] text-xs font-semibold uppercase tracking-wider text-slate-300">
-            Preferencias capturadas (Encuestador)
-          </h3>
-          <span className="font-mono text-[11px] text-sky-300">
+      {/* 4. Matriz en vivo de Preferencias y Vetos (Encuestador) */}
+      <div className="rounded-[28px] border border-[#111318]/10 bg-[#D5E6FF] p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-2xl border border-[#111318]/10 bg-white">
+              <AgentDotSprite role="ENCUESTADOR" size={24} />
+            </div>
+            <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-[#111318]">
+              Preferencias capturadas
+            </h3>
+          </div>
+          <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#111318]">
             {respondedCount}/{room.participants.length} listos
           </span>
         </div>
@@ -128,41 +145,41 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
           {room.participants.map((p) => (
             <div
               key={p.id}
-              className="rounded-xl border border-white/5 bg-[#0D111A] px-3 py-2 text-xs"
+              className="rounded-[18px] border border-[#111318]/10 bg-white px-3.5 py-2.5 text-xs"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-white">
-                  {p.name}{" "}
+                <span className="font-bold text-[#111318]">
+                  {p.name}
                   {p.isOrganizer && (
-                    <span className="ml-1 rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-normal text-slate-300">
+                    <span className="ml-1.5 rounded-full bg-[#F8F6F0] px-2 py-0.5 text-[10px] font-semibold text-[#111318]/70">
                       Org
                     </span>
                   )}
                 </span>
                 {p.preferences.responded ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#CBEFD8] px-2 py-0.5 text-[10px] font-bold text-[#111318]">
                     <CheckCircle2 className="h-3 w-3" />
                     Capturado
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-amber-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FCE895] px-2 py-0.5 text-[10px] font-bold text-[#111318]">
                     <Clock className="h-3 w-3" />
-                    Pendiente{p.nudgeCount > 0 ? ` (${p.nudgeCount} nudge)` : ""}
+                    Pendiente{p.nudgeCount > 0 ? ` (${p.nudgeCount})` : ""}
                   </span>
                 )}
               </div>
 
               {p.preferences.responded && (
-                <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
+                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
                   {p.preferences.budgetMax && (
-                    <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-emerald-200">
+                    <span className="rounded-full bg-[#CBEFD8] px-2.5 py-0.5 font-mono text-[#111318]">
                       ≤ ${p.preferences.budgetMax}
                     </span>
                   )}
                   {p.preferences.zones.map((z) => (
                     <span
                       key={z}
-                      className="rounded bg-sky-500/15 px-1.5 py-0.5 text-sky-200"
+                      className="rounded-full bg-[#D5E6FF] px-2.5 py-0.5 text-[#111318]"
                     >
                       {z}
                     </span>
@@ -170,7 +187,7 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
                   {p.preferences.vibes.map((v) => (
                     <span
                       key={v}
-                      className="rounded bg-violet-500/15 px-1.5 py-0.5 text-violet-200"
+                      className="rounded-full bg-[#E7DCFF] px-2.5 py-0.5 text-[#111318]"
                     >
                       {v}
                     </span>
@@ -178,7 +195,7 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
                   {p.preferences.vetoes.map((veto) => (
                     <span
                       key={veto}
-                      className="inline-flex items-center gap-1 rounded bg-rose-500/20 px-1.5 py-0.5 font-medium text-rose-200"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#FFD6DC] px-2.5 py-0.5 text-[#111318]"
                     >
                       <ShieldAlert className="h-3 w-3" />
                       no {veto}
@@ -191,38 +208,37 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
         </div>
       </div>
 
-      {/* 5. Log de trazabilidad en tiempo real de los 4 agentes */}
-      <div className="rounded-2xl border border-white/10 bg-[#111622] p-4">
-        <div className="mb-2.5 flex items-center gap-2">
-          <Activity className="h-4 w-4 text-[#FF7A5C]" />
-          <h3 className="font-[family-name:var(--font-display)] text-xs font-semibold uppercase tracking-wider text-slate-300">
-            Actividad en vivo de los agentes
+      {/* 5. Feed de trazabilidad en vivo */}
+      <div className="rounded-[28px] border border-[#111318]/10 bg-white p-4">
+        <div className="mb-3 flex items-center gap-2">
+          <Activity className="h-4 w-4 text-[#111318]" />
+          <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-[#111318]">
+            Actividad en vivo
           </h3>
         </div>
 
         <div className="space-y-2">
-          {room.agentLogs.slice(0, 12).map((evt) => {
-            const meta = AGENT_META[evt.agent];
-            return (
-              <div
-                key={evt.id}
-                className="flex items-start gap-2.5 rounded-xl border border-white/5 bg-[#0D111A] p-2.5 text-xs"
-              >
-                <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${meta.dotClass}`} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-white">{evt.title}</span>
-                    <span className="font-mono text-[10px] text-slate-500">
-                      {formatShortTime(evt.timestamp)}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
-                    {evt.detail}
-                  </p>
-                </div>
+          {room.agentLogs.slice(0, 12).map((evt) => (
+            <div
+              key={evt.id}
+              className="flex items-start gap-2.5 rounded-[18px] border border-[#111318]/10 bg-[#F8F6F0] p-2.5 text-xs"
+            >
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-[#111318]/10 bg-white">
+                <AgentDotSprite role={evt.agent} size={18} />
               </div>
-            );
-          })}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-[#111318]">{evt.title}</span>
+                  <span className="font-mono text-[10px] text-[#111318]/50">
+                    {formatShortTime(evt.timestamp)}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-[#111318]/70">
+                  {evt.detail}
+                </p>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </aside>
