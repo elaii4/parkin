@@ -132,6 +132,7 @@ export function MultipanelSimulation({
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const recapScrollRef = useRef<HTMLDivElement | null>(null);
+  const detailsScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -481,6 +482,14 @@ export function MultipanelSimulation({
         if (cancelled) return;
         setPressingNext(false);
         setRecapIndex((prev) => Math.min(RECAP_SLIDES.length - 1, prev + 1));
+      } else {
+        // Al terminar el 4to agente, presiona automáticamente "Ver detalles del parkin"
+        setPressingNext(true);
+        await smartWait(400, isCancelled);
+        if (cancelled) return;
+        setPressingNext(false);
+        setShowAgentModal(false);
+        setShowParkinDetails(true);
       }
     }
 
@@ -489,6 +498,34 @@ export function MultipanelSimulation({
       cancelled = true;
     };
   }, [showAgentModal, recapIndex, smartWait, smoothAutoScroll]);
+
+  // ===========================================================================
+  // FASE C: AUTO-SCROLL SUAVE EN LA VENTANA FINAL DE FACTURA Y DETALLES
+  // ===========================================================================
+  useEffect(() => {
+    if (!showParkinDetails) return;
+    let cancelled = false;
+    const isCancelled = () => cancelled;
+
+    async function scrollReceipt() {
+      const el = detailsScrollRef.current;
+      if (el) el.scrollTop = 0;
+      await smartWait(1100, isCancelled);
+      if (cancelled) return;
+      if (el) {
+        const overflow = el.scrollHeight - el.clientHeight;
+        if (overflow > 12) {
+          const duration = Math.min(4600, Math.max(2400, overflow * 9));
+          await smoothAutoScroll(el, duration, isCancelled);
+        }
+      }
+    }
+
+    scrollReceipt();
+    return () => {
+      cancelled = true;
+    };
+  }, [showParkinDetails, smartWait, smoothAutoScroll]);
 
   const simulatedUrl = room
     ? `https://${SIMULATED_DOMAIN}/sala/${room.id}`
@@ -1070,7 +1107,11 @@ export function MultipanelSimulation({
                       setShowAgentModal(false);
                       setShowParkinDetails(true);
                     }}
-                    className="inline-flex items-center gap-2 rounded-full bg-[#111318] px-5 py-2.5 font-[family-name:var(--font-display)] text-xs font-bold text-[#FCE895] transition hover:bg-[#262B36]"
+                    className={`inline-flex items-center gap-2 rounded-full bg-[#111318] px-5 py-2.5 font-[family-name:var(--font-display)] text-xs font-bold text-[#FCE895] transition-all ${
+                      pressingNext
+                        ? "scale-95 ring-4 ring-[#FCE895]"
+                        : "hover:bg-[#262B36]"
+                    }`}
                   >
                     Ver detalles del parkin
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -1145,7 +1186,10 @@ export function MultipanelSimulation({
               </div>
 
               {/* Cuerpo scrolleable con todos los detalles y factura */}
-              <div className="flex-1 space-y-4 overflow-y-auto p-6">
+              <div
+                ref={detailsScrollRef}
+                className="flex-1 space-y-4 overflow-y-auto p-6"
+              >
                 {/* 1. Resumen de lugar y decisiones de los agentes */}
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="rounded-[22px] border border-[#111318]/10 bg-[#FCE895] p-4 text-xs">
