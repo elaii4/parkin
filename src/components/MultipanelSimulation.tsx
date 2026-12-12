@@ -32,17 +32,12 @@ import {
   Clock,
   ExternalLink,
   Globe,
-  Pause,
-  Play,
-  RotateCcw,
   ShieldAlert,
-  Sparkles,
   User,
   X,
 } from "lucide-react";
 import type { AgentRole, RoomState } from "@/lib/types";
 import {
-  type BackendMode,
   createRoom,
   dispatchRoomAction,
   sendRoomMessage,
@@ -60,7 +55,6 @@ interface MultipanelSimulationProps {
 
 type WindowOwner = "Juan" | "Ana" | "Luis";
 
-const TOTAL_CHAT_STEPS = 12;
 const SIMULATED_DOMAIN = "parkin.pa";
 
 const WINDOW_THEMES: Record<
@@ -120,7 +114,6 @@ export function MultipanelSimulation({
   onBackToSplash,
 }: MultipanelSimulationProps) {
   const [room, setRoom] = useState<RoomState | null>(null);
-  const [backendMode, setBackendMode] = useState<BackendMode>("live");
 
   // Ventana actualmente en primer plano (simulando apertura de ventanas de navegador)
   const [activeWindow, setActiveWindow] = useState<WindowOwner>("Juan");
@@ -133,23 +126,12 @@ export function MultipanelSimulation({
   const [recapIndex, setRecapIndex] = useState(0);
   const [pressingNext, setPressingNext] = useState(false);
 
-  const [step, setStep] = useState(0);
-  const [caption, setCaption] = useState(
-    "Iniciando simulación completa del flujo de negocio..."
-  );
   const [typingDraft, setTypingDraft] = useState("");
-  const [paused, setPaused] = useState(false);
-  const [speed, setSpeed] = useState<1 | 2>(1);
-  const [runId, setRunId] = useState(1);
   const [busy, setBusy] = useState(false);
   const [flowError, setFlowError] = useState<string | null>(null);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const recapScrollRef = useRef<HTMLDivElement | null>(null);
-  const pausedRef = useRef(paused);
-  pausedRef.current = paused;
-  const speedRef = useRef(speed);
-  speedRef.current = speed;
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -162,9 +144,7 @@ export function MultipanelSimulation({
       while (elapsed < ms) {
         if (isCancelled()) return;
         await new Promise((r) => setTimeout(r, slice));
-        if (!pausedRef.current) {
-          elapsed += slice * speedRef.current;
-        }
+        elapsed += slice;
       }
     },
     []
@@ -191,15 +171,12 @@ export function MultipanelSimulation({
           }
           const dt = now - lastTs;
           lastTs = now;
-
-          if (!pausedRef.current) {
-            elapsed += dt * speedRef.current;
-            const progress = Math.min(1, elapsed / durationMs);
-            el.scrollTop = startTop + (maxTop - startTop) * easeInOutCubic(progress);
-            if (progress >= 1) {
-              resolve();
-              return;
-            }
+          elapsed += dt;
+          const progress = Math.min(1, elapsed / durationMs);
+          el.scrollTop = startTop + (maxTop - startTop) * easeInOutCubic(progress);
+          if (progress >= 1) {
+            resolve();
+            return;
           }
           requestAnimationFrame(frame);
         }
@@ -248,10 +225,6 @@ export function MultipanelSimulation({
       setRoom(null);
 
       // PASO 1: Juan (Host) crea la sala (con Sofía invitada para no disparar quórum 1/1 al primer mensaje)
-      setStep(1);
-      setCaption(
-        "Paso 1/12 — Juan (Host) crea «Parkin del Sábado» y genera el link compartible + QR."
-      );
       setBusy(true);
       const createdRes = await createRoom({
         title: "Parkin del Sábado",
@@ -264,7 +237,6 @@ export function MultipanelSimulation({
       });
       if (cancelled) return;
       let current = createdRes.data;
-      setBackendMode(createdRes.mode);
       setRoom(current);
       setBusy(false);
       await smartWait(1200, isCancelled);
@@ -273,10 +245,6 @@ export function MultipanelSimulation({
       const sofia = current.participants.find((p) => p.name === "Sofía")!;
 
       // PASO 2: Juan escribe primero (1/2 = 50% < 70% -> permanece en POLLING)
-      setStep(2);
-      setCaption(
-        "Paso 2/12 — Juan escribe sus preferencias en lenguaje natural desde la ventana de Host."
-      );
       const juanMsg =
         "Por mí hasta $28 en Casco Viejo, algo rooftop o chill a las 8pm.";
       await simulateTyping(juanMsg);
@@ -295,10 +263,6 @@ export function MultipanelSimulation({
       await smartWait(1100, isCancelled);
 
       // PASO 3: ¡Poom! Se abre una nueva ventana para Ana desde el link (3 personas)
-      setStep(3);
-      setCaption(
-        `Paso 3/12 — ¡Se abre nueva ventana! Ana entra por https://${SIMULATED_DOMAIN}/sala/${current.id} sin login.`
-      );
       setBusy(true);
       current = (
         await dispatchRoomAction(current.id, { type: "JOIN_GUEST", name: "Ana" })
@@ -308,7 +272,7 @@ export function MultipanelSimulation({
       setBusy(false);
       await switchToWindow(
         "Ana",
-        `Nueva ventana abierta · Ana entró por https://${SIMULATED_DOMAIN}/sala/${current.id}`
+        `Ana entró desde https://${SIMULATED_DOMAIN}/sala/${current.id}`
       );
       if (cancelled) return;
 
@@ -316,10 +280,6 @@ export function MultipanelSimulation({
       if (!ana) throw new Error("No se pudo registrar a Ana en la sala.");
 
       // PASO 4: Ana responde en su ventana con veto duro (2/3 = 66.7% < 70% -> sigue en POLLING)
-      setStep(4);
-      setCaption(
-        "Paso 4/12 — Ana responde en su ventana incluyendo un veto duro («cero mariscos»)."
-      );
       const anaMsg =
         "Máximo $25 por Casco Viejo, tapas o rooftop a las 8pm. Cero mariscos porfa!";
       await simulateTyping(anaMsg);
@@ -338,10 +298,6 @@ export function MultipanelSimulation({
       await smartWait(1100, isCancelled);
 
       // PASO 5: ¡Poom! Se abre otra ventana para Luis desde el link (4 personas)
-      setStep(5);
-      setCaption(
-        `Paso 5/12 — ¡Se abre nueva ventana! Luis entra por https://${SIMULATED_DOMAIN}/sala/${current.id}.`
-      );
       setBusy(true);
       current = (
         await dispatchRoomAction(current.id, { type: "JOIN_GUEST", name: "Luis" })
@@ -351,7 +307,7 @@ export function MultipanelSimulation({
       setBusy(false);
       await switchToWindow(
         "Luis",
-        `Nueva ventana abierta · Luis entró por https://${SIMULATED_DOMAIN}/sala/${current.id}`
+        `Luis entró desde https://${SIMULATED_DOMAIN}/sala/${current.id}`
       );
       if (cancelled) return;
 
@@ -359,10 +315,6 @@ export function MultipanelSimulation({
       if (!luis) throw new Error("No se pudo registrar a Luis en la sala.");
 
       // PASO 6: Encuestador manda nudge automático a los rezagados
-      setStep(6);
-      setCaption(
-        "Paso 6/12 — El Encuestador detecta que Luis y Sofía faltan y manda un nudge automático."
-      );
       setBusy(true);
       current = (
         await dispatchRoomAction(current.id, { type: "NUDGE_PENDING" })
@@ -373,10 +325,6 @@ export function MultipanelSimulation({
       await smartWait(1200, isCancelled);
 
       // PASO 7: Luis responde -> Quórum 75% -> Planificador ponderado!
-      setStep(7);
-      setCaption(
-        "Paso 7/12 — Luis responde en su ventana → Quórum 75% → El Planificador pondera 35/30/20/15."
-      );
       const luisMsg =
         "Me sirve hasta $25 en Casco Viejo o San Francisco, ambiente chill a las 8pm.";
       await simulateTyping(luisMsg);
@@ -400,14 +348,7 @@ export function MultipanelSimulation({
       await smartWait(1500, isCancelled);
 
       // PASO 8: Regresamos a la ventana de Juan (Host) para aprobar y cerrar todo
-      setStep(8);
-      setCaption(
-        "Paso 8/12 — Regresamos al panel de Juan (Host) para aprobar el ganador y lanzar al Reservador."
-      );
-      await switchToWindow(
-        "Juan",
-        "Regresando a la ventana principal de Juan (Host)"
-      );
+      await switchToWindow("Juan", "Panel principal de Juan (Host)");
       if (cancelled) return;
 
       const winner = current.rankedVenues.find(
@@ -428,8 +369,6 @@ export function MultipanelSimulation({
       await smartWait(1400, isCancelled);
 
       // PASO 9: Juan y Ana pagan
-      setStep(9);
-      setCaption("Paso 9/12 — Juan y Ana confirman sus pagos (50%).");
       setBusy(true);
       current = (
         await dispatchRoomAction(current.id, {
@@ -450,10 +389,6 @@ export function MultipanelSimulation({
       await smartWait(1100, isCancelled);
 
       // PASO 10: Cobrador recuerda solo a los morosos (Luis y Sofía)
-      setStep(10);
-      setCaption(
-        "Paso 10/12 — El Cobrador envía recordatorio selectivo únicamente a Luis y Sofía."
-      );
       setBusy(true);
       current = (await dispatchRoomAction(current.id, { type: "NUDGE_UNPAID" }))
         .data;
@@ -463,8 +398,6 @@ export function MultipanelSimulation({
       await smartWait(1100, isCancelled);
 
       // PASO 11: Luis paga
-      setStep(11);
-      setCaption("Paso 11/12 — Luis confirma su pago con QR (75%).");
       setBusy(true);
       current = (
         await dispatchRoomAction(current.id, {
@@ -478,10 +411,6 @@ export function MultipanelSimulation({
       await smartWait(900, isCancelled);
 
       // PASO 12: Sofía paga -> 100% -> Se abre el modal emergente de los 4 agentes sobre Juan
-      setStep(12);
-      setCaption(
-        "Paso 12/12 — ¡100% saldado! Abriendo el resumen modal de todo lo que hizo cada agente..."
-      );
       setBusy(true);
       current = (
         await dispatchRoomAction(current.id, {
@@ -505,7 +434,7 @@ export function MultipanelSimulation({
         setFlowError(
           err instanceof Error
             ? err.message
-            : "Ocurrió un error ejecutando la simulación."
+            : "Ocurrió un error ejecutando la sala."
         );
       }
     });
@@ -513,7 +442,7 @@ export function MultipanelSimulation({
     return () => {
       cancelled = true;
     };
-  }, [runId, smartWait]);
+  }, [smartWait]);
 
   // ===========================================================================
   // FASE B: MODAL EMERGENTE CON AUTO-SCROLL NATURAL + CLIC EN "SIGUIENTE →"
@@ -527,11 +456,6 @@ export function MultipanelSimulation({
       const el = recapScrollRef.current;
       if (el) el.scrollTop = 0;
       setPressingNext(false);
-      setCaption(
-        `Resumen por agente (${recapIndex + 1}/${RECAP_SLIDES.length}) — ${
-          RECAP_SLIDES[recapIndex].title
-        }`
-      );
 
       // Pausa natural arriba para leer el encabezado
       await smartWait(1100, isCancelled);
@@ -557,10 +481,6 @@ export function MultipanelSimulation({
         if (cancelled) return;
         setPressingNext(false);
         setRecapIndex((prev) => Math.min(RECAP_SLIDES.length - 1, prev + 1));
-      } else {
-        setCaption(
-          "¡Recorrido completo al 100%! ¿Se arma el parkin? ¡Ya quedó!"
-        );
       }
     }
 
@@ -569,14 +489,6 @@ export function MultipanelSimulation({
       cancelled = true;
     };
   }, [showAgentModal, recapIndex, smartWait, smoothAutoScroll]);
-
-  const progressPct = !showAgentModal
-    ? Math.round((step / (TOTAL_CHAT_STEPS + RECAP_SLIDES.length)) * 100)
-    : Math.round(
-        ((TOTAL_CHAT_STEPS + recapIndex + 1) /
-          (TOTAL_CHAT_STEPS + RECAP_SLIDES.length)) *
-          100
-      );
 
   const simulatedUrl = room
     ? `https://${SIMULATED_DOMAIN}/sala/${room.id}`
@@ -596,7 +508,7 @@ export function MultipanelSimulation({
 
   return (
     <div className="min-h-screen bg-[#F8F6F0] text-[#111318]">
-      {/* Barra superior de control del recorrido */}
+      {/* Barra superior limpia (sin controles de simulación) */}
       <header className="sticky top-0 z-30 border-b border-[#111318]/10 bg-[#F8F6F0]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
@@ -604,63 +516,27 @@ export function MultipanelSimulation({
               type="button"
               onClick={onBackToSplash}
               className="font-[family-name:var(--font-brand)] text-2xl leading-none tracking-[-0.04em] text-[#111318] uppercase transition-opacity hover:opacity-75"
-              title="Volver al Splash"
+              title="Volver al inicio"
             >
               PARKIN
             </button>
-            <span className="rounded-full bg-[#E7DCFF] px-3 py-1 text-xs font-bold text-[#111318]">
-              Recorrido en Vivo · {backendMode === "live" ? "API Real" : "Demo"}
-            </span>
+            {room && (
+              <span className="text-xs font-semibold text-[#111318]/65">
+                {room.title} · {room.city}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setPaused((p) => !p)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#111318]/15 bg-white px-3.5 py-1.5 text-xs font-bold text-[#111318] hover:bg-[#EFECE4]"
-            >
-              {paused ? (
-                <>
-                  <Play className="h-3.5 w-3.5" />
-                  Reanudar
-                </>
-              ) : (
-                <>
-                  <Pause className="h-3.5 w-3.5" />
-                  Pausar
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSpeed((s) => (s === 1 ? 2 : 1))}
-              className="rounded-full border border-[#111318]/15 bg-white px-3 py-1.5 font-mono text-xs font-bold text-[#111318] hover:bg-[#EFECE4]"
-            >
-              {speed}x
-            </button>
-
-            {room && room.phase === "DONE" && !showAgentModal && (
+            {room && room.phase === "DONE" && !showAgentModal && !showParkinDetails && (
               <button
                 type="button"
-                onClick={() => {
-                  setRecapIndex(0);
-                  setShowAgentModal(true);
-                }}
-                className="rounded-full bg-[#D5E6FF] px-3.5 py-1.5 text-xs font-bold text-[#111318] hover:bg-[#BFD8FF]"
+                onClick={() => setShowParkinDetails(true)}
+                className="rounded-full bg-[#CBEFD8] px-3.5 py-1.5 text-xs font-bold text-[#111318] hover:bg-[#B2E6C6]"
               >
-                Ver resumen de agentes
+                Ver detalles del parkin
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={() => setRunId((n) => n + 1)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#FCE895] px-3.5 py-1.5 text-xs font-bold text-[#111318] hover:bg-[#F5D75E]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reiniciar
-            </button>
 
             {room && (
               <Link
@@ -668,31 +544,10 @@ export function MultipanelSimulation({
                 target="_blank"
                 className="inline-flex items-center gap-1.5 rounded-full bg-[#111318] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#262B36]"
               >
-                Abrir sala real
+                Abrir sala
                 <ExternalLink className="h-3.5 w-3.5" />
               </Link>
             )}
-          </div>
-        </div>
-
-        {/* Barra de narrador + progreso */}
-        <div className="border-t border-[#111318]/10 bg-white px-4 py-2.5">
-          <div className="mx-auto flex max-w-[1440px] flex-col gap-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="inline-flex items-center gap-2 font-bold text-[#111318]">
-                <Sparkles className="h-3.5 w-3.5 text-[#8F6BFF]" />
-                {caption}
-              </span>
-              <span className="font-mono text-[11px] font-bold text-[#111318]/60">
-                {progressPct}%
-              </span>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-[#F8F6F0]">
-              <div
-                className="h-full rounded-full bg-[#111318] transition-all duration-500"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
           </div>
         </div>
       </header>
@@ -1268,14 +1123,10 @@ export function MultipanelSimulation({
 
             {/* Tarjeta de factura y transparencia total */}
             <div className="relative z-10 flex max-h-[82vh] flex-col overflow-hidden rounded-[32px] border-2 border-[#111318] bg-[#F8F6F0]">
-              {/* Encabezado de factura */}
+              {/* Encabezado de factura (sin cápsula superior) */}
               <div className="flex items-start justify-between gap-3 border-b border-[#111318]/10 bg-white px-6 pb-4 pt-7">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#CBEFD8] px-3 py-0.5 text-[11px] font-bold text-[#111318]">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Parkin cerrado al 100% · Transparencia total
-                  </span>
-                  <h2 className="mt-1.5 font-[family-name:var(--font-display)] text-2xl font-extrabold text-[#111318]">
+                  <h2 className="font-[family-name:var(--font-display)] text-2xl font-extrabold text-[#111318]">
                     {room.title}
                   </h2>
                   <p className="font-mono text-xs text-[#111318]/60">
@@ -1449,24 +1300,14 @@ export function MultipanelSimulation({
                   Volver al chat de Juan
                 </button>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setRunId((n) => n + 1)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#FCE895] px-4 py-2 text-xs font-bold text-[#111318] hover:bg-[#F5D75E]"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Repetir recorrido
-                  </button>
-                  <Link
-                    href={`/r/${room.id}`}
-                    target="_blank"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#111318] px-4 py-2 text-xs font-bold text-white hover:bg-[#262B36]"
-                  >
-                    Abrir sala real
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
+                <Link
+                  href={`/r/${room.id}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#111318] px-4 py-2 text-xs font-bold text-white hover:bg-[#262B36]"
+                >
+                  Abrir sala
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
               </div>
             </div>
           </div>

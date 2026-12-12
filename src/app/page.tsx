@@ -17,7 +17,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Copy, Link2, Play, QrCode } from "lucide-react";
+import { ArrowRight, Check, Copy, Link2, QrCode } from "lucide-react";
 import type { AgentRole } from "@/lib/types";
 import { createRoom } from "@/lib/api-client";
 import {
@@ -273,14 +273,6 @@ export default function HomePage() {
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setViewMode("tour")}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#111318] px-3.5 py-1 text-xs font-bold text-white transition hover:bg-[#262B36]"
-            >
-              <Play className="h-3 w-3 fill-white" />
-              Recorrido automático
-            </button>
             <span className="rounded-full bg-[#FAD8EA] px-3 py-1 text-xs font-semibold text-[#111318]">
               4 Agentes Autónomos
             </span>
