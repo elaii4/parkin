@@ -32,7 +32,7 @@ interface DemoToolbarProps {
   backendMode: BackendMode;
   busy: boolean;
   onSelectParticipant: (participantId: string) => void;
-  onAction: (action: RoomActionPayload) => Promise<void>;
+  onAction: (action: RoomActionPayload) => Promise<boolean | void>;
 }
 
 export function DemoToolbar({

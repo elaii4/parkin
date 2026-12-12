@@ -21,11 +21,12 @@ export interface StoreDiagnostics {
 
 /**
  * Store resiliente: usa Upstash Redis cuando está configurado y hace fallback
- * automático al MemoryRoomStore (con espejo local en cada operación exitosa)
- * si Redis no está configurado o falla por red/disponibilidad.
+ * automático al MemoryRoomStore (con espejo local en cada operación exitosa y
+ * reconciliación de escrituras realizadas durante caídas transitorias).
  */
 export class ResilientRoomStore implements RoomStore {
   private readonly mutex = new PerKeyMutex();
+  private readonly dirtyFallbackRooms = new Set<string>();
   private fallbackActive = false;
   private lastFallbackReason?: string;
 
@@ -47,16 +48,53 @@ export class ResilientRoomStore implements RoomStore {
     };
   }
 
-  private markFallback(err: unknown) {
+  async checkHealth(): Promise<StoreDiagnostics & { redisReachable: boolean | null }> {
+    if (!this.primary) {
+      return { ...this.getDiagnostics(), redisReachable: null };
+    }
+    try {
+      const ok = await this.primary.ping();
+      if (ok) {
+        this.clearFallback();
+      }
+      return { ...this.getDiagnostics(), redisReachable: ok };
+    } catch (err) {
+      this.markFallback(err);
+      return { ...this.getDiagnostics(), redisReachable: false };
+    }
+  }
+
+  private markFallback(err: unknown, roomId?: string) {
     this.fallbackActive = true;
     this.lastFallbackReason =
       err instanceof Error ? err.message : "Error desconocido de Redis.";
+    if (roomId) {
+      this.dirtyFallbackRooms.add(roomId);
+    }
     console.warn("[RoomStore] Fallback automático a memoria:", this.lastFallbackReason);
   }
 
   private clearFallback() {
     this.fallbackActive = false;
     this.lastFallbackReason = undefined;
+  }
+
+  private async reconcileDirtyRoom(roomId: string, redisRoom: RoomState | null): Promise<RoomState | null> {
+    if (!this.primary || !this.dirtyFallbackRooms.has(roomId)) {
+      return redisRoom;
+    }
+    const localRoom = await this.fallback.get(roomId);
+    if (!localRoom) {
+      this.dirtyFallbackRooms.delete(roomId);
+      return redisRoom;
+    }
+    if (!redisRoom || localRoom.updatedAt > redisRoom.updatedAt) {
+      const synced = await this.primary.save(localRoom);
+      this.dirtyFallbackRooms.delete(roomId);
+      return synced;
+    }
+    this.dirtyFallbackRooms.delete(roomId);
+    return redisRoom;
   }
 
   async create(room: RoomState): Promise<RoomState> {
@@ -67,13 +105,14 @@ export class ResilientRoomStore implements RoomStore {
     try {
       const created = await this.primary.create(room);
       this.clearFallback();
+      this.dirtyFallbackRooms.delete(room.id);
       await this.fallback.save(created).catch(() => undefined);
       return created;
     } catch (err) {
       if (!(err instanceof RedisTransportError)) {
         throw err;
       }
-      this.markFallback(err);
+      this.markFallback(err, room.id);
       return this.fallback.create(room);
     }
   }
@@ -86,11 +125,11 @@ export class ResilientRoomStore implements RoomStore {
     try {
       const found = await this.primary.get(roomId);
       this.clearFallback();
-      if (found) {
-        await this.fallback.save(found).catch(() => undefined);
-        return found;
+      const reconciled = await this.reconcileDirtyRoom(roomId, found);
+      if (reconciled) {
+        await this.fallback.save(reconciled).catch(() => undefined);
+        return reconciled;
       }
-      // Si la sala se creó mientras Redis estuvo caído, permite leerla desde memoria.
       return await this.fallback.get(roomId);
     } catch (err) {
       if (!(err instanceof RedisTransportError)) {
@@ -109,13 +148,14 @@ export class ResilientRoomStore implements RoomStore {
     try {
       const saved = await this.primary.save(room);
       this.clearFallback();
+      this.dirtyFallbackRooms.delete(room.id);
       await this.fallback.save(saved).catch(() => undefined);
       return saved;
     } catch (err) {
       if (!(err instanceof RedisTransportError)) {
         throw err;
       }
-      this.markFallback(err);
+      this.markFallback(err, room.id);
       return this.fallback.save(room);
     }
   }
@@ -130,13 +170,17 @@ export class ResilientRoomStore implements RoomStore {
 
     return this.mutex.run(roomId, async () => {
       try {
+        if (this.dirtyFallbackRooms.has(roomId)) {
+          const currentInRedis = await this.primary!.get(roomId);
+          await this.reconcileDirtyRoom(roomId, currentInRedis);
+        }
         const updated = await this.primary!.update(roomId, updater);
         this.clearFallback();
+        this.dirtyFallbackRooms.delete(roomId);
         await this.fallback.save(updated).catch(() => undefined);
         return updated;
       } catch (err) {
         if (err instanceof RoomNotFoundError) {
-          // Si la sala solo existe en memoria (p. ej. creada durante caída de Redis), la actualiza ahí.
           const inMemory = await this.fallback.get(roomId);
           if (inMemory) {
             return this.fallback.update(roomId, updater);
@@ -146,7 +190,7 @@ export class ResilientRoomStore implements RoomStore {
         if (!(err instanceof RedisTransportError)) {
           throw err;
         }
-        this.markFallback(err);
+        this.markFallback(err, roomId);
         return this.fallback.update(roomId, updater);
       }
     });

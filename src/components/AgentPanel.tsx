@@ -15,6 +15,7 @@
 "use client";
 
 import { Activity, CheckCircle2, Clock, ShieldAlert } from "lucide-react";
+import { formatCompactPrice } from "@/lib/text";
 import type { RoomActionPayload, RoomState } from "@/lib/types";
 import {
   AGENT_META,
@@ -30,7 +31,7 @@ import { PaymentCard } from "./PaymentCard";
 interface AgentPanelProps {
   room: RoomState;
   busy: boolean;
-  onAction: (action: RoomActionPayload) => Promise<void>;
+  onAction: (action: RoomActionPayload) => Promise<boolean>;
 }
 
 export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
@@ -44,8 +45,16 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
     (respondedCount / Math.max(1, room.participants.length)) * 100
   );
 
+  const isDescendingLogs =
+    room.agentLogs.length > 1 &&
+    room.agentLogs[0].timestamp >
+      room.agentLogs[room.agentLogs.length - 1].timestamp;
+  const recentLogs = isDescendingLogs
+    ? room.agentLogs.slice(0, 12)
+    : room.agentLogs.slice(-12).reverse();
+
   return (
-    <aside className="space-y-3.5 lg:max-h-[calc(100vh-146px)] lg:overflow-y-auto lg:pr-1">
+    <aside className="space-y-3.5 lg:max-h-[calc(100vh-176px)] lg:overflow-y-auto lg:pr-1">
       {/* 1. Banner de celebración orgánica cuando el ciclo cierra al 100% */}
       {room.phase === "DONE" && (
         <div className="relative flex items-center gap-3 overflow-hidden rounded-[28px] border border-[#111318]/10 bg-[#FAD8EA] p-4">
@@ -109,6 +118,7 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
       {room.paymentPlan && (
         <PaymentCard
           paymentPlan={room.paymentPlan}
+          roomPhase={room.phase}
           busy={busy}
           onAction={onAction}
         />
@@ -120,7 +130,8 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
         <ScoreCard
           rankedVenues={room.rankedVenues}
           selectedVenueId={room.selectedVenueId}
-          canApprove={room.phase === "PLANNING"}
+          canApprove={room.phase === "PLANNING" || room.phase === "RESERVING"}
+          isRetrying={room.phase === "RESERVING"}
           busy={busy}
           currency={room.currency}
           onApproveVenue={(venueId) => onAction({ type: "CONFIRM_VENUE", venueId })}
@@ -173,9 +184,9 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
 
               {p.preferences.responded && (
                 <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                  {p.preferences.budgetMax && (
+                  {typeof p.preferences.budgetMax === "number" && p.preferences.budgetMax > 0 && (
                     <span className="rounded-full bg-[#CBEFD8] px-2.5 py-0.5 font-mono text-[#111318]">
-                      ≤ ${p.preferences.budgetMax}
+                      ≤ {formatCompactPrice(p.preferences.budgetMax, room.currency)}
                     </span>
                   )}
                   {p.preferences.zones.map((z) => (
@@ -256,7 +267,7 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
             </div>
           )}
 
-          {room.agentLogs.slice(0, 12).map((evt, idx) => {
+          {recentLogs.map((evt, idx) => {
             const isLatest = idx === 0 && room.phase !== "DONE";
             const evtMeta = AGENT_META[evt.agent];
             return (

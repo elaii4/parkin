@@ -20,6 +20,12 @@ jobs:
       - name: Typecheck
         if: hashFiles('tsconfig.json') != ''
         run: npx tsc --noEmit
+      - name: Lint
+        if: hashFiles('package.json') != ''
+        run: npm run lint
+      - name: Tests
+        if: hashFiles('package.json') != ''
+        run: npm test
       - name: Build
         if: hashFiles('package.json') != ''
         run: npm run build

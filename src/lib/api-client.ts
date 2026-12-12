@@ -47,10 +47,10 @@ const CONFIGURED_MODE =
  */
 async function withFallback<T>(
   liveCall: () => Promise<Response>,
-  mockCall: () => T
+  mockCall: () => Promise<T> | T
 ): Promise<ApiResult<T>> {
   if (CONFIGURED_MODE === "mock") {
-    return { data: mockCall(), mode: "mock" };
+    return { data: await mockCall(), mode: "mock" };
   }
 
   try {
@@ -60,14 +60,24 @@ async function withFallback<T>(
       return { data: json, mode: "live" };
     }
     if (res.status === 404 && CONFIGURED_MODE === "auto") {
-      return { data: mockCall(), mode: "mock" };
+      return { data: await mockCall(), mode: "mock" };
     }
-    const errText = await res.text().catch(() => res.statusText);
-    throw new Error(`API error (${res.status}): ${errText}`);
+    let message = res.statusText;
+    const contentType = res.headers.get("content-type") ?? "";
+    if (contentType.includes("application/json")) {
+      const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (errJson?.error) {
+        message = errJson.error;
+      }
+    } else {
+      const errText = await res.text().catch(() => "");
+      if (errText) message = errText;
+    }
+    throw new Error(message || `API error (${res.status})`);
   } catch (err) {
     if (CONFIGURED_MODE === "auto" && err instanceof TypeError) {
       // Fallo de red local: cae al motor de demo para no bloquear la UI
-      return { data: mockCall(), mode: "mock" };
+      return { data: await mockCall(), mode: "mock" };
     }
     throw err;
   }
@@ -90,10 +100,15 @@ export async function createRoom(
 
 /** Obtiene el estado actual de una sala (usado en carga inicial y polling 1.5s). */
 export async function getRoom(
-  roomId: string
+  roomId: string,
+  signal?: AbortSignal
 ): Promise<ApiResult<RoomState | null>> {
   return withFallback(
-    () => fetch(`/api/rooms/${encodeURIComponent(roomId)}`, { cache: "no-store" }),
+    () =>
+      fetch(`/api/rooms/${encodeURIComponent(roomId)}`, {
+        cache: "no-store",
+        signal,
+      }),
     () => mockGetRoom(roomId)
   );
 }

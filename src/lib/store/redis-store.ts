@@ -8,8 +8,8 @@ import {
 } from "./types";
 
 const DEFAULT_TTL_SECONDS = 60 * 60 * 24; // 24 horas
-const LOCK_TTL_MS = 15_000;
-const LOCK_WAIT_MS = 5_000;
+const LOCK_TTL_MS = 20_000;
+const LOCK_WAIT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 4_000;
 
 export class RedisTransportError extends Error {
@@ -164,6 +164,7 @@ export class RedisRoomStore implements RoomStore {
       const deadline = Date.now() + LOCK_WAIT_MS;
       let acquired = false;
 
+      let attempt = 0;
       while (Date.now() < deadline) {
         const res = await this.command<string | null>([
           "SET",
@@ -177,7 +178,9 @@ export class RedisRoomStore implements RoomStore {
           acquired = true;
           break;
         }
-        await sleep(45 + Math.floor(Math.random() * 55));
+        const backoffMs = Math.min(400, Math.round(50 * 1.5 ** attempt));
+        attempt += 1;
+        await sleep(backoffMs + Math.floor(Math.random() * 45));
       }
 
       if (!acquired) {

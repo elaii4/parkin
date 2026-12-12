@@ -1,12 +1,13 @@
 /**
  * =============================================================================
- * GENERADOR DE CÓDIGO QR SVG DETERMINÍSTICO — PERSONA 1 (FRONTEND)
+ * GENERADOR DE CÓDIGO QR SVG REAL (ISO/IEC 18004) — PERSONA 1 (FRONTEND)
  * =============================================================================
- * Genera un patrón QR visual limpio en SVG sin dependencias ni llamadas externas,
- * reutilizado tanto para invitar amigos a la sala (`/r/[roomId]`) como para
- * los cobros individuales en `PaymentCard`.
+ * Genera un código QR SVG auténtico y escaneable por cualquier cámara móvil
+ * usando `qrcode` de forma síncrona, con zona de silencio (quiet zone) blanca.
  * =============================================================================
  */
+
+import QRCode from "qrcode";
 
 interface QrCodeSvgProps {
   payload: string;
@@ -17,52 +18,38 @@ export function QrCodeSvg({
   payload,
   sizeClass = "h-36 w-36",
 }: QrCodeSvgProps) {
-  const size = 15;
-  let hash = 2166136261;
-  for (let i = 0; i < payload.length; i++) {
-    hash ^= payload.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
+  const safePayload = payload.trim() || "https://parkin.app";
+  const qr = QRCode.create(safePayload, { errorCorrectionLevel: "M" });
+  const size = qr.modules.size;
+  const data = qr.modules.data;
 
-  const cells: Array<{ x: number; y: number }> = [];
+  const segments: string[] = [];
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const inTopLeft = x < 4 && y < 4;
-      const inTopRight = x >= size - 4 && y < 4;
-      const inBottomLeft = x < 4 && y >= size - 4;
-
-      if (inTopLeft || inTopRight || inBottomLeft) {
-        const lx = inTopRight ? x - (size - 4) : x;
-        const ly = inBottomLeft ? y - (size - 4) : y;
-        const isBorder = lx === 0 || ly === 0 || lx === 3 || ly === 3;
-        const isCenter = lx === 1 && ly === 1;
-        if (isBorder || isCenter) cells.push({ x, y });
-        continue;
+      if (data[y * size + x]) {
+        segments.push(`M${x},${y}h1v1h-1z`);
       }
-
-      const bit =
-        ((hash >>> ((x * 7 + y * 13) % 24)) ^ (x * y + payload.length)) & 1;
-      if (bit === 1) cells.push({ x, y });
     }
   }
 
+  const quiet = 2;
+
   return (
     <svg
-      viewBox={`0 0 ${size} ${size}`}
-      className={`${sizeClass} rounded-2xl border border-[#111318]/15 bg-white p-2.5`}
+      viewBox={`${-quiet} ${-quiet} ${size + quiet * 2} ${size + quiet * 2}`}
+      shapeRendering="crispEdges"
+      className={`${sizeClass} rounded-2xl border border-[#111318]/15 bg-white`}
       role="img"
-      aria-label={`Código QR: ${payload}`}
+      aria-label={`Código QR escaneable: ${safePayload}`}
     >
-      {cells.map((c) => (
-        <rect
-          key={`${c.x}-${c.y}`}
-          x={c.x}
-          y={c.y}
-          width={1}
-          height={1}
-          fill="#111318"
-        />
-      ))}
+      <rect
+        x={-quiet}
+        y={-quiet}
+        width={size + quiet * 2}
+        height={size + quiet * 2}
+        fill="#FFFFFF"
+      />
+      <path d={segments.join("")} fill="#111318" />
     </svg>
   );
 }

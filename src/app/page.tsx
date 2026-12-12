@@ -163,8 +163,10 @@ export default function HomePage() {
   const router = useRouter();
   const [title, setTitle] = useState("Parkin del Sábado");
   const [city, setCity] = useState("Ciudad de Panamá");
+  const [currency, setCurrency] = useState("USD");
   const [targetDate, setTargetDate] = useState("Hoy sábado");
   const [organizerName, setOrganizerName] = useState("Eli");
+  const [guestsInput, setGuestsInput] = useState("");
   const [createdRoomId, setCreatedRoomId] = useState<string | null>(null);
   const [showQr, setShowQr] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -186,14 +188,19 @@ export default function HomePage() {
     setError(null);
 
     try {
+      const guestNames = guestsInput
+        .split(",")
+        .map((n) => n.trim())
+        .filter(Boolean);
+
       const { data } = await createRoom({
         title,
         city,
-        currency: "USD",
+        currency,
         targetDate,
         organizerName,
-        guestNames: [],
-        useDemoPreset: false,
+        guestNames,
+        useDemoPreset: guestNames.length === 0 ? false : undefined,
       });
 
       // Marca en esta pestaña que quien creó la sala es el organizador (p_org)
@@ -386,17 +393,59 @@ export default function HomePage() {
                 </label>
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block space-y-1 text-xs">
+                  <span className="font-semibold text-[#111318]">
+                    Tu nombre (Organizador)
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    disabled={Boolean(createdRoomId)}
+                    value={organizerName}
+                    onChange={(e) => setOrganizerName(e.target.value)}
+                    className="w-full rounded-2xl border border-[#111318]/15 bg-[#F8F6F0] px-4 py-2.5 text-sm font-medium text-[#111318] outline-none transition focus:border-[#111318] focus:bg-white disabled:opacity-60"
+                  />
+                </label>
+
+                <label className="block space-y-1 text-xs">
+                  <span className="font-semibold text-[#111318]">Moneda</span>
+                  <select
+                    disabled={Boolean(createdRoomId)}
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value)}
+                    className="w-full rounded-2xl border border-[#111318]/15 bg-[#F8F6F0] px-4 py-2.5 text-sm font-medium text-[#111318] outline-none transition focus:border-[#111318] focus:bg-white disabled:opacity-60"
+                  >
+                    <option value="USD">USD ($)</option>
+                    <option value="PAB">PAB (B/.)</option>
+                    <option value="MXN">MXN ($)</option>
+                    <option value="EUR">EUR (€)</option>
+                  </select>
+                </label>
+              </div>
+
               <label className="block space-y-1 text-xs">
-                <span className="font-semibold text-[#111318]">
-                  Tu nombre (Organizador)
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[#111318]">
+                    Invitados iniciales (opcional)
+                  </span>
+                  {!createdRoomId && (
+                    <button
+                      type="button"
+                      onClick={() => setGuestsInput("Ana, Luis, Sofía")}
+                      className="text-[11px] font-semibold text-[#111318]/65 underline hover:text-[#111318]"
+                    >
+                      Cargar demo (Ana, Luis, Sofía)
+                    </button>
+                  )}
+                </div>
                 <input
                   type="text"
-                  required
                   disabled={Boolean(createdRoomId)}
-                  value={organizerName}
-                  onChange={(e) => setOrganizerName(e.target.value)}
-                  className="w-full rounded-2xl border border-[#111318]/15 bg-[#F8F6F0] px-4 py-2.5 text-sm font-medium text-[#111318] outline-none transition focus:border-[#111318] focus:bg-white disabled:opacity-60"
+                  value={guestsInput}
+                  onChange={(e) => setGuestsInput(e.target.value)}
+                  placeholder="Ej. Ana, Luis, Sofía (o déjalo vacío para invitar por link)"
+                  className="w-full rounded-2xl border border-[#111318]/15 bg-[#F8F6F0] px-4 py-2.5 text-sm font-medium text-[#111318] placeholder:text-[#111318]/40 outline-none transition focus:border-[#111318] focus:bg-white disabled:opacity-60"
                 />
               </label>
 

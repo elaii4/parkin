@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { handleApiError, parseJsonBody } from "@/lib/server/http-errors";
+import {
+  assertValidRoomId,
+  handleApiError,
+  parseJsonBody,
+} from "@/lib/server/http-errors";
 import { getParkinRuntime } from "@/lib/server/parkin-runtime";
 import type { RoomActionPayload } from "@/lib/types";
 
@@ -39,7 +43,8 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
+    const { id: rawId } = await context.params;
+    const id = assertValidRoomId(rawId);
     const raw = await parseJsonBody(request);
     const action = actionSchema.parse(raw);
 

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { handleApiError } from "@/lib/server/http-errors";
+import { assertValidRoomId, handleApiError } from "@/lib/server/http-errors";
 import { getParkinRuntime } from "@/lib/server/parkin-runtime";
 import { RoomNotFoundError } from "@/lib/store/room-store";
 
@@ -10,7 +10,8 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
+    const { id: rawId } = await context.params;
+    const id = assertValidRoomId(rawId);
     const { store, orchestrator } = getParkinRuntime();
     const room = await store.get(id);
     if (!room) {

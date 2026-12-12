@@ -21,7 +21,17 @@ export async function parseJsonBody(request: Request): Promise<unknown> {
   }
 }
 
+export function assertValidRoomId(roomId: string): string {
+  const clean = roomId.trim();
+  if (!/^[a-zA-Z0-9_-]{1,64}$/.test(clean)) {
+    throw new BadRequestError("El identificador de sala es inválido.");
+  }
+  return clean;
+}
+
 const KNOWN_DOMAIN_MESSAGES = new Set([
+  "El identificador de sala es inválido.",
+  "La encuesta ya cerró; no se pueden sumar nuevos invitados.",
   "Participante o mensaje inválido.",
   "Subtotal o propina inválidos.",
   "La división queda fija después del primer pago.",

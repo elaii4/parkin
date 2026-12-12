@@ -12,6 +12,7 @@
 "use client";
 
 import { Ban, CheckCircle2, MapPin, ShieldAlert, Star } from "lucide-react";
+import { formatCompactPrice } from "@/lib/text";
 import type { VenueScoreBreakdown } from "@/lib/types";
 import { AgentDotSprite, OrganicBlobShape } from "./AgentDotSprite";
 
@@ -19,9 +20,10 @@ interface ScoreCardProps {
   rankedVenues: VenueScoreBreakdown[];
   selectedVenueId?: string;
   canApprove: boolean;
+  isRetrying?: boolean;
   busy: boolean;
   currency: string;
-  onApproveVenue: (venueId: string) => Promise<void>;
+  onApproveVenue: (venueId: string) => Promise<boolean | void>;
 }
 
 function MetricBar({
@@ -57,6 +59,7 @@ export function ScoreCard({
   rankedVenues,
   selectedVenueId,
   canApprove,
+  isRetrying = false,
   busy,
   currency,
   onApproveVenue,
@@ -120,7 +123,7 @@ export function ScoreCard({
                     </span>
                     <span>·</span>
                     <span className="font-mono font-semibold text-[#111318]">
-                      ~${item.venue.avgPrice} {currency}
+                      ~{formatCompactPrice(item.venue.avgPrice, currency)}
                     </span>
                     <span>·</span>
                     <span className="inline-flex items-center gap-0.5 font-semibold text-[#111318]">
@@ -171,20 +174,20 @@ export function ScoreCard({
                 </p>
               )}
 
-              {canApprove && (
+              {canApprove && (!isRetrying || isSelected) && (
                 <div className="mt-3 flex justify-end">
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => onApproveVenue(item.venue.id)}
                     className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition disabled:opacity-40 ${
-                      idx === 0
+                      idx === 0 || isSelected
                         ? "bg-[#111318] text-white hover:bg-[#262B36]"
                         : "border border-[#111318]/20 bg-[#F8F6F0] text-[#111318] hover:bg-[#EFECE4]"
                     }`}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Aprobar y reservar
+                    {isRetrying ? "Reintentar reserva y cobro" : "Aprobar y reservar"}
                   </button>
                 </div>
               )}

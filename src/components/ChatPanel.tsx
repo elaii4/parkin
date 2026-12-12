@@ -20,6 +20,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Send, User } from "lucide-react";
+import { normalizeText } from "@/lib/text";
 import type { AgentRole, Participant, RoomPhase, RoomState } from "@/lib/types";
 import { AGENT_META, formatShortTime } from "./agent-meta";
 import { AgentDotSprite, OrganicScallopShape } from "./AgentDotSprite";
@@ -31,11 +32,33 @@ interface ChatPanelProps {
   onSendMessage: (content: string) => Promise<void>;
 }
 
-const QUICK_PROMPTS = [
-  "Máx $25 en Casco Viejo, algo chill o rooftop a las 8pm. Cero mariscos!",
-  "Hasta $20 por San Francisco, cerveza o pizza casual a las 8pm.",
-  "Puedo $30 en Casco Viejo, tapas con buena música después de las 8pm.",
-];
+function getQuickPrompts(city: string): string[] {
+  const norm = normalizeText(city);
+  if (
+    norm.includes("cdmx") ||
+    norm.includes("mexico") ||
+    norm === "df" ||
+    norm.includes("distrito federal")
+  ) {
+    return [
+      "Máx $28 en Roma Norte, algo chill o rooftop a las 8pm. Cero mariscos!",
+      "Hasta $20 por Roma Norte o Condesa, pizza o cerveza casual a las 8pm.",
+      "Puedo $25 en Condesa, cocteles con buena música después de las 8pm.",
+    ];
+  }
+  if (norm.includes("panam") || norm === "pty") {
+    return [
+      "Máx $25 en Casco Viejo, algo chill o rooftop a las 8pm. Cero mariscos!",
+      "Hasta $20 por San Francisco, cerveza o pizza casual a las 8pm.",
+      "Puedo $30 en Casco Viejo, tapas con buena música después de las 8pm.",
+    ];
+  }
+  return [
+    "Máx $25, algo chill o rooftop a las 8pm. Cero mariscos!",
+    "Hasta $20, cerveza o pizza casual para grupos a las 8pm.",
+    "Puedo $30, tapas o cocteles con buena música después de las 8pm.",
+  ];
+}
 
 /** Configuración visual del escenario superior según la fase activa de la sala. */
 const STAGE_BY_PHASE: Record<
@@ -127,12 +150,15 @@ export function ChatPanel({
   onSendMessage,
 }: ChatPanelProps) {
   const [draft, setDraft] = useState("");
-  const endRef = useRef<HTMLDivElement | null>(null);
+  const scrollListRef = useRef<HTMLDivElement | null>(null);
 
   const stage = STAGE_BY_PHASE[room.phase];
+  const quickPrompts = getQuickPrompts(room.city);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = scrollListRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [room.messages.length]);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -144,7 +170,7 @@ export function ChatPanel({
   }
 
   return (
-    <section className="flex h-[calc(100vh-146px)] min-h-[600px] flex-col overflow-hidden rounded-[28px] border border-[#111318]/10 bg-white">
+    <section className="flex h-[64vh] min-h-[500px] flex-col overflow-hidden rounded-[28px] border border-[#111318]/10 bg-white lg:h-[calc(100vh-176px)] lg:min-h-[580px]">
       {/* =====================================================================
           1. ESCENARIO ATMOSFÉRICO DEL AGENTE ACTIVO (ESTILO REFERENCIA IMAGE8)
          ===================================================================== */}
@@ -210,7 +236,10 @@ export function ChatPanel({
           className="pointer-events-none absolute inset-x-0 top-0 z-10 h-8 bg-gradient-to-b from-white via-white/80 to-transparent"
           aria-hidden="true"
         />
-        <div className="h-full space-y-4 overflow-y-auto px-5 pb-4 pt-6">
+        <div
+          ref={scrollListRef}
+          className="h-full space-y-4 overflow-y-auto px-5 pb-4 pt-6"
+        >
           {room.messages.map((msg) => {
             const isAgent = msg.senderType === "AGENT";
             const isSelf = !isAgent && msg.senderId === activeParticipant.id;
@@ -268,7 +297,6 @@ export function ChatPanel({
               </div>
             );
           })}
-          <div ref={endRef} />
         </div>
       </div>
 
@@ -280,7 +308,7 @@ export function ChatPanel({
             <span className="text-[#111318]">{activeParticipant.name}</span>:
           </p>
           <div className="flex flex-wrap gap-1.5">
-            {QUICK_PROMPTS.map((q, idx) => (
+            {quickPrompts.map((q, idx) => (
               <button
                 key={idx}
                 type="button"
@@ -305,7 +333,11 @@ export function ChatPanel({
           value={draft}
           disabled={busy}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder={`Escribe como ${activeParticipant.name} (ej. "máx $25, Casco, chill, no mariscos")...`}
+          placeholder={
+            room.phase === "POLLING"
+              ? `Escribe como ${activeParticipant.name} (ej. presupuesto, zona, vibe o vetos)...`
+              : `Mensaje al grupo como ${activeParticipant.name} (encuesta cerrada — acciones en el panel derecho)...`
+          }
           className="flex-1 rounded-full border border-[#111318]/15 bg-[#F8F6F0] px-4 py-2.5 text-sm text-[#111318] placeholder:text-[#111318]/45 focus:border-[#111318] focus:bg-white focus:outline-none"
         />
         <button

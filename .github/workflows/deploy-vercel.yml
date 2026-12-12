@@ -29,6 +29,14 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Install dependencies and validate before deploy
+        if: steps.check.outputs.enabled == 'true'
+        run: |
+          npm ci || npm install
+          npm run typecheck
+          npm run lint
+          npm test
+
       - name: Install Vercel CLI
         if: steps.check.outputs.enabled == 'true'
         run: npm install --global vercel@latest

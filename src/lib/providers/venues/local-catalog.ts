@@ -1,3 +1,4 @@
+import { normalizeText } from "../../text";
 import type { VenueCandidate } from "../../types";
 import type { VenueProvider, VenueSearchQuery } from "../interfaces";
 
@@ -316,16 +317,8 @@ export const CURATED_VENUES: VenueCandidate[] = CATALOG_ENTRIES.map(
   (entry) => entry.venue
 );
 
-function normalize(text: string): string {
-  return text
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "");
-}
-
-function detectCityGroup(city: string): "panama" | "cdmx" | null {
-  const norm = normalize(city);
+export function detectCityGroup(city: string): "panama" | "cdmx" | null {
+  const norm = normalizeText(city);
   if (
     norm.includes("cdmx") ||
     norm.includes("mexico") ||
@@ -352,15 +345,19 @@ export class LocalCatalogVenueProvider implements VenueProvider {
     let filtered = cityVenues;
 
     if (query.zones?.length) {
-      const targetZones = query.zones.map(normalize);
-      const byZone = filtered.filter((v) => targetZones.includes(normalize(v.zone)));
+      const targetZones = query.zones.map(normalizeText);
+      const byZone = filtered.filter((v) =>
+        targetZones.includes(normalizeText(v.zone))
+      );
       if (byZone.length > 0) filtered = byZone;
     }
 
     if (query.vibes?.length) {
-      const targetVibes = query.vibes.map(normalize);
+      const targetVibes = query.vibes.map(normalizeText);
       const byVibe = filtered.filter((v) =>
-        [...v.vibes, ...v.tags].some((t) => targetVibes.includes(normalize(t)))
+        [...v.vibes, ...v.tags].some((t) =>
+          targetVibes.includes(normalizeText(t))
+        )
       );
       if (byVibe.length > 0) filtered = byVibe;
     }

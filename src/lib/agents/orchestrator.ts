@@ -41,10 +41,26 @@ export class Orchestrator {
     switch (action.type) {
       case "JOIN_GUEST": {
         const name = action.name.trim();
-        if (room.phase !== "POLLING" || !name) break;
+        if (!name) break;
+        const existing = room.participants.some(
+          (p) => p.name.toLowerCase() === name.toLowerCase()
+        );
+        if (existing) break;
+        if (room.phase !== "POLLING") {
+          throw new Error("La encuesta ya cerró; no se pueden sumar nuevos invitados.");
+        }
         room.participants.push({
-          id: randomUUID(), name, isOrganizer: false, nudgeCount: 0,
-          preferences: { zones: [], vibes: [], timeSlots: [], vetoes: [], responded: false },
+          id: randomUUID(),
+          name,
+          isOrganizer: false,
+          nudgeCount: 0,
+          preferences: {
+            zones: [],
+            vibes: [],
+            timeSlots: [],
+            vetoes: [],
+            responded: false,
+          },
         });
         recordEvent(room, "ENCUESTADOR", "Invitado unido", name);
         break;
