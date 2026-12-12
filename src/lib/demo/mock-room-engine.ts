@@ -615,13 +615,37 @@ export function mockDispatchAction(roomId: string, action: RoomActionPayload): R
 
     case "SIMULATE_REPLIES": {
       if (room.phase !== "POLLING") break;
+      // Si la sala se creó solo con el organizador (flujo por link), agrega 3 amigos simulados para la demo
+      if (room.participants.length < 2) {
+        ["Ana", "Luis", "Sofía"].forEach((name, idx) => {
+          room.participants.push({
+            id: `p_sim_${idx + 1}`,
+            name,
+            isOrganizer: false,
+            preferences: {
+              zones: [],
+              vibes: [],
+              timeSlots: [],
+              vetoes: [],
+              responded: false,
+            },
+            nudgeCount: 0,
+          });
+        });
+        pushLog(
+          room,
+          "SISTEMA",
+          "Invitados unidos (Demo)",
+          "Ana, Luis y Sofía se unieron a la sala por el link compartible."
+        );
+      }
+
       const canned = [
         "Yo puedo hasta $25 en Casco Viejo, algo chill o rooftop a las 8pm. Cero mariscos porfa!",
         "Máximo $22, me sirve Casco Viejo o San Francisco, vibe tapas o cerveza después de las 8pm.",
         "Por mí $30 en Casco Viejo, rooftop chill a las 8pm.",
       ];
       const pending = room.participants.filter((p) => !p.preferences.responded);
-      // Simula respuestas hasta alcanzar quórum dejando 1 rezagado si hay ≥4 personas (para mostrar el nudge)
       const toSimulate = pending.slice(0, Math.max(1, Math.min(3, pending.length)));
       toSimulate.forEach((p, idx) => {
         const text = canned[idx % canned.length];

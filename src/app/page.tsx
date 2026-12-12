@@ -18,7 +18,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check, Copy, Link2 } from "lucide-react";
 import type { AgentRole } from "@/lib/types";
 import { createRoom } from "@/lib/api-client";
 import {
@@ -164,11 +164,20 @@ export default function HomePage() {
   const [city, setCity] = useState("Ciudad de Panamá");
   const [targetDate, setTargetDate] = useState("Hoy sábado");
   const [organizerName, setOrganizerName] = useState("Eli");
-  const [guestsText, setGuestsText] = useState("Ana, Luis, Sofía");
+  const [createdRoomId, setCreatedRoomId] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  /** Crea la sala vía `api-client` (API real o fallback local) y navega a `/r/[id]`. */
+  /** Construye el URL completo compartible para la sala recién creada. */
+  const shareableUrl =
+    createdRoomId && typeof window !== "undefined"
+      ? `${window.location.origin}/r/${createdRoomId}`
+      : createdRoomId
+      ? `/r/${createdRoomId}`
+      : "";
+
+  /** Crea la sala y genera el link compartible para que el grupo se una en vivo. */
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (submitting) return;
@@ -176,27 +185,43 @@ export default function HomePage() {
     setError(null);
 
     try {
-      const guestNames = guestsText
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-
       const { data } = await createRoom({
         title,
         city,
         currency: "USD",
         targetDate,
         organizerName,
-        guestNames,
-        useDemoPreset: true,
+        guestNames: [],
+        useDemoPreset: false,
       });
 
-      router.push(`/r/${data.id}`);
+      // Marca en esta pestaña que quien creó la sala es el organizador (p_org)
+      if (typeof window !== "undefined") {
+        window.sessionStorage.setItem(
+          `parkin_identity:${data.id}`,
+          data.participants[0]?.id ?? "p_org"
+        );
+      }
+
+      setCreatedRoomId(data.id);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "No se pudo crear la sala."
       );
+    } finally {
       setSubmitting(false);
+    }
+  }
+
+  /** Copia el link de invitación al portapapeles. */
+  async function handleCopyShareLink() {
+    if (!shareableUrl || typeof window === "undefined") return;
+    try {
+      await navigator.clipboard.writeText(shareableUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // Fallback silencioso si el navegador restringe clipboard
     }
   }
 
@@ -326,9 +351,10 @@ export default function HomePage() {
                 <input
                   type="text"
                   required
+                  disabled={Boolean(createdRoomId)}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full rounded-2xl border border-[#111318]/15 bg-[#F8F6F0] px-4 py-2.5 text-sm font-medium text-[#111318] outline-none transition focus:border-[#111318] focus:bg-white"
+                  className="w-full rounded-2xl border border-[#111318]/15 bg-[#F8F6F0] px-4 py-2.5 text-sm font-medium text-[#111318] outline-none transition focus:border-[#111318] focus:bg-white disabled:opacity-60"
                 />
               </label>
 
@@ -338,9 +364,10 @@ export default function HomePage() {
                   <input
                     type="text"
                     required
+                    disabled={Boolean(createdRoomId)}
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full rounded-2xl border border-[#111318]/15 bg-[#F8F6F0] px-4 py-2.5 text-sm font-medium text-[#111318] outline-none transition focus:border-[#111318] focus:bg-white"
+                    className="w-full rounded-2xl border border-[#111318]/15 bg-[#F8F6F0] px-4 py-2.5 text-sm font-medium text-[#111318] outline-none transition focus:border-[#111318] focus:bg-white disabled:opacity-60"
                   />
                 </label>
 
@@ -349,9 +376,10 @@ export default function HomePage() {
                   <input
                     type="text"
                     required
+                    disabled={Boolean(createdRoomId)}
                     value={targetDate}
                     onChange={(e) => setTargetDate(e.target.value)}
-                    className="w-full rounded-2xl border border-[#111318]/15 bg-[#F8F6F0] px-4 py-2.5 text-sm font-medium text-[#111318] outline-none transition focus:border-[#111318] focus:bg-white"
+                    className="w-full rounded-2xl border border-[#111318]/15 bg-[#F8F6F0] px-4 py-2.5 text-sm font-medium text-[#111318] outline-none transition focus:border-[#111318] focus:bg-white disabled:opacity-60"
                   />
                 </label>
               </div>
@@ -363,22 +391,10 @@ export default function HomePage() {
                 <input
                   type="text"
                   required
+                  disabled={Boolean(createdRoomId)}
                   value={organizerName}
                   onChange={(e) => setOrganizerName(e.target.value)}
-                  className="w-full rounded-2xl border border-[#111318]/15 bg-[#F8F6F0] px-4 py-2.5 text-sm font-medium text-[#111318] outline-none transition focus:border-[#111318] focus:bg-white"
-                />
-              </label>
-
-              <label className="block space-y-1 text-xs">
-                <span className="font-semibold text-[#111318]">
-                  Invitados iniciales (separados por coma)
-                </span>
-                <input
-                  type="text"
-                  value={guestsText}
-                  onChange={(e) => setGuestsText(e.target.value)}
-                  placeholder="Ana, Luis, Sofía"
-                  className="w-full rounded-2xl border border-[#111318]/15 bg-[#F8F6F0] px-4 py-2.5 text-sm font-medium text-[#111318] outline-none transition focus:border-[#111318] focus:bg-white"
+                  className="w-full rounded-2xl border border-[#111318]/15 bg-[#F8F6F0] px-4 py-2.5 text-sm font-medium text-[#111318] outline-none transition focus:border-[#111318] focus:bg-white disabled:opacity-60"
                 />
               </label>
 
@@ -388,14 +404,63 @@ export default function HomePage() {
                 </p>
               )}
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="mt-1 flex w-full items-center justify-center gap-2 rounded-full bg-[#111318] px-6 py-3.5 font-[family-name:var(--font-display)] text-sm font-bold text-white transition hover:bg-[#262B36] disabled:opacity-50"
-              >
-                {submitting ? "Creando sala..." : "Lanzar los 4 agentes"}
-                <ArrowRight className="h-4 w-4" />
-              </button>
+              {!createdRoomId ? (
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="mt-1 flex w-full items-center justify-center gap-2 rounded-full bg-[#111318] px-6 py-3.5 font-[family-name:var(--font-display)] text-sm font-bold text-white transition hover:bg-[#262B36] disabled:opacity-50"
+                >
+                  <Link2 className="h-4 w-4" />
+                  {submitting ? "Generando link..." : "Generar link de la sala"}
+                </button>
+              ) : (
+                <div className="space-y-3 rounded-[22px] border border-[#111318]/15 bg-[#CBEFD8] p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#111318]">
+                      ¡Link listo! Compártelo con tu grupo:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCreatedRoomId(null)}
+                      className="text-[11px] font-semibold text-[#111318]/65 underline hover:text-[#111318]"
+                    >
+                      Crear otro
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2 rounded-full border border-[#111318]/15 bg-white px-3 py-1.5">
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs font-semibold text-[#111318]">
+                      {shareableUrl}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyShareLink}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#111318] px-3 py-1 text-[11px] font-bold text-white transition hover:bg-[#262B36]"
+                    >
+                      {copiedLink ? (
+                        <>
+                          <Check className="h-3 w-3 text-[#CBEFD8]" />
+                          Copiado
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          Copiar
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/r/${createdRoomId}`)}
+                    className="flex w-full items-center justify-center gap-2 rounded-full bg-[#111318] px-5 py-3 font-[family-name:var(--font-display)] text-sm font-bold text-white transition hover:bg-[#262B36]"
+                  >
+                    Entrar a la sala con los 4 agentes
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
             </form>
           </div>
         </section>

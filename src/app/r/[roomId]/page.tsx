@@ -24,6 +24,7 @@ import {
 import { DemoToolbar } from "@/components/DemoToolbar";
 import { ChatPanel } from "@/components/ChatPanel";
 import { AgentPanel } from "@/components/AgentPanel";
+import { AgentDotSprite } from "@/components/AgentDotSprite";
 
 const POLLING_INTERVAL_MS = 1500;
 
@@ -41,6 +42,7 @@ export default function RoomWorkspacePage({
   const [error, setError] = useState<string | null>(null);
 
   const [activeParticipantId, setActiveParticipantId] = useState<string>("");
+  const [needsJoinPrompt, setNeedsJoinPrompt] = useState<boolean>(false);
   const [newGuestName, setNewGuestName] = useState("");
 
   const fetchRoomState = useCallback(async () => {
@@ -49,11 +51,21 @@ export default function RoomWorkspacePage({
       setBackendMode(res.mode);
       if (res.data) {
         setRoom(res.data);
-        setActiveParticipantId((prev) =>
-          prev && res.data?.participants.some((p) => p.id === prev)
-            ? prev
-            : res.data?.participants[0]?.id ?? ""
-        );
+        const savedId =
+          typeof window !== "undefined"
+            ? window.sessionStorage.getItem(`parkin_identity:${roomId}`)
+            : null;
+        if (savedId && res.data.participants.some((p) => p.id === savedId)) {
+          setActiveParticipantId(savedId);
+          setNeedsJoinPrompt(false);
+        } else {
+          setActiveParticipantId((prev) =>
+            prev && res.data?.participants.some((p) => p.id === prev)
+              ? prev
+              : res.data?.participants[0]?.id ?? ""
+          );
+          if (!savedId) setNeedsJoinPrompt(true);
+        }
       }
       setError(null);
     } catch (err) {
@@ -103,7 +115,13 @@ export default function RoomWorkspacePage({
         const added = res.data.participants.find(
           (p) => p.name.toLowerCase() === action.name.trim().toLowerCase()
         );
-        if (added) setActiveParticipantId(added.id);
+        if (added) {
+          setActiveParticipantId(added.id);
+          setNeedsJoinPrompt(false);
+          if (typeof window !== "undefined") {
+            window.sessionStorage.setItem(`parkin_identity:${room.id}`, added.id);
+          }
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error ejecutando acción.");
@@ -156,12 +174,78 @@ export default function RoomWorkspacePage({
 
   return (
     <div className="min-h-screen bg-[#F8F6F0] text-[#111318]">
+      {/* Modal de bienvenida cuando un compañero entra por el link compartible */}
+      {needsJoinPrompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111318]/45 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-[30px] border border-[#111318]/15 bg-[#F8F6F0] p-6">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#D5E6FF]">
+                <AgentDotSprite role="ENCUESTADOR" size={32} animate />
+              </div>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#111318]/60">
+                  Te invitaron a coordinar
+                </p>
+                <h2 className="font-[family-name:var(--font-display)] text-xl font-extrabold text-[#111318]">
+                  {room.title}
+                </h2>
+              </div>
+            </div>
+
+            <p className="mb-4 text-xs leading-relaxed text-[#111318]/75">
+              Escribe tu nombre para unirte a la misma ventana con el grupo y
+              los 4 agentes (sin login ni contraseñas).
+            </p>
+
+            <form onSubmit={handleJoinGuest} className="space-y-3">
+              <input
+                type="text"
+                autoFocus
+                required
+                value={newGuestName}
+                onChange={(e) => setNewGuestName(e.target.value)}
+                placeholder="Tu nombre (ej. Ana)"
+                className="w-full rounded-full border border-[#111318]/20 bg-white px-4 py-3 text-sm font-medium text-[#111318] placeholder:text-[#111318]/45 outline-none focus:border-[#111318]"
+              />
+              <button
+                type="submit"
+                disabled={busy || !newGuestName.trim()}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#111318] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#262B36] disabled:opacity-40"
+              >
+                <UserPlus className="h-4 w-4" />
+                Unirme a la sala
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNeedsJoinPrompt(false);
+                  if (typeof window !== "undefined") {
+                    window.sessionStorage.setItem(
+                      `parkin_identity:${room.id}`,
+                      activeParticipant.id
+                    );
+                  }
+                }}
+                className="w-full text-center text-xs font-semibold text-[#111318]/60 hover:text-[#111318]"
+              >
+                Entrar como {activeParticipant.name}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
       <DemoToolbar
         room={room}
         activeParticipantId={activeParticipant.id}
         backendMode={backendMode}
         busy={busy}
-        onSelectParticipant={setActiveParticipantId}
+        onSelectParticipant={(id) => {
+          setActiveParticipantId(id);
+          if (typeof window !== "undefined") {
+            window.sessionStorage.setItem(`parkin_identity:${room.id}`, id);
+          }
+        }}
         onAction={handleAction}
       />
 
