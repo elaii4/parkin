@@ -141,6 +141,7 @@ export function MultipanelSimulation({
   const [speed, setSpeed] = useState<1 | 2>(1);
   const [runId, setRunId] = useState(1);
   const [busy, setBusy] = useState(false);
+  const [flowError, setFlowError] = useState<string | null>(null);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const recapScrollRef = useRef<HTMLDivElement | null>(null);
@@ -241,9 +242,10 @@ export function MultipanelSimulation({
       setActiveWindow("Juan");
       setWindowBanner(null);
       setTypingDraft("");
+      setFlowError(null);
       setRoom(null);
 
-      // PASO 1: Juan (Host) crea la sala y genera el link parkin.pa/sala/<id>
+      // PASO 1: Juan (Host) crea la sala (con Sofía invitada para no disparar quórum 1/1 al primer mensaje)
       setStep(1);
       setCaption(
         "Paso 1/12 — Juan (Host) crea «Parkin del Sábado» y genera el link compartible + QR."
@@ -255,7 +257,7 @@ export function MultipanelSimulation({
         currency: "USD",
         targetDate: "Hoy sábado",
         organizerName: "Juan",
-        guestNames: [],
+        guestNames: ["Sofía"],
         useDemoPreset: false,
       });
       if (cancelled) return;
@@ -263,11 +265,12 @@ export function MultipanelSimulation({
       setBackendMode(createdRes.mode);
       setRoom(current);
       setBusy(false);
-      await smartWait(1300, isCancelled);
+      await smartWait(1200, isCancelled);
 
       const juan = current.participants.find((p) => p.name === "Juan")!;
+      const sofia = current.participants.find((p) => p.name === "Sofía")!;
 
-      // PASO 2: Juan escribe primero sus preferencias desde su ventana
+      // PASO 2: Juan escribe primero (1/2 = 50% < 70% -> permanece en POLLING)
       setStep(2);
       setCaption(
         "Paso 2/12 — Juan escribe sus preferencias en lenguaje natural desde la ventana de Host."
@@ -287,9 +290,9 @@ export function MultipanelSimulation({
       if (cancelled) return;
       setRoom(current);
       setBusy(false);
-      await smartWait(1200, isCancelled);
+      await smartWait(1100, isCancelled);
 
-      // PASO 3: ¡Poom! Se abre una nueva ventana para Ana desde el link
+      // PASO 3: ¡Poom! Se abre una nueva ventana para Ana desde el link (3 personas)
       setStep(3);
       setCaption(
         `Paso 3/12 — ¡Se abre nueva ventana! Ana entra por https://${SIMULATED_DOMAIN}/sala/${current.id} sin login.`
@@ -307,9 +310,10 @@ export function MultipanelSimulation({
       );
       if (cancelled) return;
 
-      const ana = current.participants.find((p) => p.name === "Ana")!;
+      const ana = current.participants.find((p) => p.name === "Ana");
+      if (!ana) throw new Error("No se pudo registrar a Ana en la sala.");
 
-      // PASO 4: Ana responde en su ventana con veto duro ("cero mariscos")
+      // PASO 4: Ana responde en su ventana con veto duro (2/3 = 66.7% < 70% -> sigue en POLLING)
       setStep(4);
       setCaption(
         "Paso 4/12 — Ana responde en su ventana incluyendo un veto duro («cero mariscos»)."
@@ -329,20 +333,16 @@ export function MultipanelSimulation({
       if (cancelled) return;
       setRoom(current);
       setBusy(false);
-      await smartWait(1200, isCancelled);
+      await smartWait(1100, isCancelled);
 
-      // PASO 5: ¡Poom! Se abre otra ventana para Luis (y Sofía también entra por el link)
+      // PASO 5: ¡Poom! Se abre otra ventana para Luis desde el link (4 personas)
       setStep(5);
       setCaption(
-        `Paso 5/12 — ¡Se abre nueva ventana! Luis y Sofía entran por https://${SIMULATED_DOMAIN}/sala/${current.id}.`
+        `Paso 5/12 — ¡Se abre nueva ventana! Luis entra por https://${SIMULATED_DOMAIN}/sala/${current.id}.`
       );
       setBusy(true);
       current = (
         await dispatchRoomAction(current.id, { type: "JOIN_GUEST", name: "Luis" })
-      ).data;
-      if (cancelled) return;
-      current = (
-        await dispatchRoomAction(current.id, { type: "JOIN_GUEST", name: "Sofía" })
       ).data;
       if (cancelled) return;
       setRoom(current);
@@ -353,8 +353,8 @@ export function MultipanelSimulation({
       );
       if (cancelled) return;
 
-      const luis = current.participants.find((p) => p.name === "Luis")!;
-      const sofia = current.participants.find((p) => p.name === "Sofía")!;
+      const luis = current.participants.find((p) => p.name === "Luis");
+      if (!luis) throw new Error("No se pudo registrar a Luis en la sala.");
 
       // PASO 6: Encuestador manda nudge automático a los rezagados
       setStep(6);
@@ -497,8 +497,15 @@ export function MultipanelSimulation({
       setShowAgentModal(true);
     }
 
-    runFullFlow().catch(() => {
-      if (!cancelled) setBusy(false);
+    runFullFlow().catch((err) => {
+      if (!cancelled) {
+        setBusy(false);
+        setFlowError(
+          err instanceof Error
+            ? err.message
+            : "Ocurrió un error ejecutando la simulación."
+        );
+      }
     });
 
     return () => {
@@ -687,6 +694,14 @@ export function MultipanelSimulation({
           </div>
         </div>
       </header>
+
+      {flowError && (
+        <div className="mx-auto max-w-[1440px] px-4 pt-3">
+          <div className="rounded-2xl border border-[#111318]/15 bg-[#FFD6DC] px-4 py-2 text-xs font-bold text-[#111318]">
+            Error en simulación: {flowError}
+          </div>
+        </div>
+      )}
 
       {/* =====================================================================
           ESCRITORIO PRINCIPAL: VENTANA ACTIVA DEL NAVEGADOR + ACTIVIDAD EN VIVO
