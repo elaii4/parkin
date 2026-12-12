@@ -104,24 +104,16 @@ const STAGE_AGENTS: Array<{ role: AgentRole; label: string }> = [
   { role: "COBRADOR", label: "Cobrador" },
 ];
 
-/** Alturas simétricas (en px) para el dial de barras verticales estilo wave. */
-const TICK_HEIGHTS = [
-  8, 10, 12, 14, 17, 20, 23, 27, 31, 36, 42, 36, 31, 27, 23, 20, 17, 14, 12, 10, 8,
-];
-
-/** Renderiza segmentos **en negrita** de forma segura sin dangerouslySetInnerHTML. */
-function renderFormattedText(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith("**") && part.endsWith("**")) {
-      return (
-        <strong key={idx} className="font-bold text-[#111318]">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    return <span key={idx}>{part}</span>;
-  });
+/**
+ * Limpia cualquier rastro de sintaxis Markdown (**, __, `, #) que pueda venir
+ * de un LLM para que las cápsulas siempre se lean como conversación natural.
+ */
+function cleanNaturalText(text: string): string {
+  return text
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^#+\s+/gm, "");
 }
 
 export function ChatPanel({
@@ -184,36 +176,8 @@ export function ChatPanel({
           {stage.subtitle}
         </p>
 
-        {/* Dial de barras verticales (resalta las barras centrales con el color del agente) */}
-        <div
-          className="mt-3 flex h-11 items-end justify-center gap-1"
-          aria-hidden="true"
-        >
-          {TICK_HEIGHTS.map((h, i) => {
-            const distanceFromCenter = Math.abs(i - 10);
-            const isCenter = distanceFromCenter === 0;
-            const isNearCenter = distanceFromCenter <= 3;
-            return (
-              <span
-                key={i}
-                className={`w-[3px] rounded-full transition-all duration-300 ${
-                  busy && isNearCenter ? "animate-pulse" : ""
-                }`}
-                style={{
-                  height: `${h}px`,
-                  backgroundColor: isCenter
-                    ? stage.barActiveColor
-                    : isNearCenter
-                    ? `${stage.barActiveColor}88`
-                    : "rgba(17, 19, 24, 0.12)",
-                }}
-              />
-            );
-          })}
-        </div>
-
         {/* Selector horizontal en píldoras de los 4 agentes (resaltando al activo) */}
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           {STAGE_AGENTS.map((ag) => {
             const isActive = stage.role === ag.role;
             return (
@@ -234,9 +198,9 @@ export function ChatPanel({
       </div>
 
       {/* =====================================================================
-          2. HILO DE MENSAJES DEL CHAT GRUPAL
+          2. HILO DE MENSAJES DEL CHAT GRUPAL (CÁPSULAS NATURALES)
          ===================================================================== */}
-      <div className="flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
+      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
         {room.messages.map((msg) => {
           const isAgent = msg.senderType === "AGENT";
           const isSelf = !isAgent && msg.senderId === activeParticipant.id;
@@ -246,37 +210,50 @@ export function ChatPanel({
           return (
             <div
               key={msg.id}
-              className={`flex flex-col ${isSelf ? "items-end" : "items-start"}`}
+              className={`flex items-end gap-2.5 ${
+                isSelf ? "justify-end" : "justify-start"
+              }`}
             >
-              <div className="mb-1 flex items-center gap-2 text-[11px] text-[#111318]/65">
-                {isAgent ? (
-                  <span className="inline-flex items-center gap-1.5 font-bold text-[#111318]">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-lg border border-[#111318]/10 bg-[#F8F6F0]">
-                      <AgentDotSprite role={role} size={18} />
-                    </span>
-                    {agentVisual.label}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#111318]">
-                    <User className="h-3 w-3 text-[#111318]/50" />
-                    {msg.senderName}
-                  </span>
-                )}
-                <span className="font-mono text-[10px] text-[#111318]/45">
-                  {formatShortTime(msg.timestamp)}
-                </span>
-              </div>
+              {/* Avatar lateral solo para mensajes de agentes o de otros invitados */}
+              {!isSelf && (
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border border-[#111318]/10 ${
+                    isAgent ? agentVisual.bubbleClass : "bg-[#F8F6F0]"
+                  }`}
+                >
+                  {isAgent ? (
+                    <AgentDotSprite role={role} size={24} />
+                  ) : (
+                    <User className="h-4 w-4 text-[#111318]/65" />
+                  )}
+                </div>
+              )}
 
               <div
-                className={`max-w-[88%] rounded-[22px] border px-4 py-2.5 text-sm leading-relaxed ${
-                  isAgent
-                    ? `${agentVisual.bubbleClass} text-[#111318]`
-                    : isSelf
-                    ? "border-[#111318] bg-[#111318] text-white"
-                    : "border-[#111318]/10 bg-[#F8F6F0] text-[#111318]"
+                className={`flex max-w-[80%] flex-col ${
+                  isSelf ? "items-end" : "items-start"
                 }`}
               >
-                {isSelf ? msg.content : renderFormattedText(msg.content)}
+                <div className="mb-1 flex items-center gap-2 px-1 text-[11px]">
+                  <span className="font-semibold text-[#111318]">
+                    {isAgent ? agentVisual.label : msg.senderName}
+                  </span>
+                  <span className="font-mono text-[10px] text-[#111318]/45">
+                    {formatShortTime(msg.timestamp)}
+                  </span>
+                </div>
+
+                <div
+                  className={`border px-4 py-3 text-[13.5px] leading-relaxed ${
+                    isAgent
+                      ? `${agentVisual.bubbleClass} rounded-[22px] rounded-bl-[6px] text-[#111318]`
+                      : isSelf
+                      ? "rounded-[22px] rounded-br-[6px] border-[#111318] bg-[#111318] text-white"
+                      : "rounded-[22px] rounded-bl-[6px] border-[#111318]/10 bg-[#F8F6F0] text-[#111318]"
+                  }`}
+                >
+                  {cleanNaturalText(msg.content)}
+                </div>
               </div>
             </div>
           );

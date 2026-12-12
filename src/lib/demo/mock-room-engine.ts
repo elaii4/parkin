@@ -446,8 +446,8 @@ function maybeTransitionToPlanning(room: RoomState, forceClose = false): void {
     "Planificador",
     "AGENT",
     top
-      ? `¡Listo el análisis ponderado! Filtré ${disqCount} opción(es) por vetos duros y el #1 es **${top.venue.name}** (${top.totalScore}/100 en ${top.venue.zone}, ~$${top.venue.avgPrice}/persona). Organizador, aprueba la opción #1 o #2 en el panel derecho para lanzar al Reservador.`
-      : "No encontré opciones sin vetos; revisa el panel para elegir manualmente.",
+      ? `Ya crucé lo que dijo todo el grupo. Descarté ${disqCount} opción(es) por sus vetos y la mejor apuesta es ${top.venue.name} en ${top.venue.zone} (${top.totalScore}/100, ronda los $${top.venue.avgPrice} por persona). Dale aprobar a tu favorito a la derecha y reservamos de una.`
+      : "No encontré opciones que cumplan todos los vetos a la vez; revisa el panel derecho para elegir manualmente.",
     "PLANIFICADOR"
   );
 }
@@ -522,7 +522,7 @@ export function mockCreateRoom(payload: CreateRoomPayload): RoomState {
     "agent-encuestador",
     "Encuestador",
     "AGENT",
-    `¡¿Se arma el parkin?! Soy el **Encuestador**. Cuéntenme en el chat su **presupuesto máximo**, **zona**, **vibe** (chill, rooftop, cerveza...), **hora** y si tienen algún **veto** (ej. "no mariscos"). Yo armo la tabla sin que ${organizer.name} persiga a nadie.`,
+    `¡Hola grupo! Vamos a armar este plan sin que ${organizer.name} tenga que perseguir a nadie. Cuéntenme por aquí más o menos cuánto quieren gastar, qué zona les queda bien, qué ambiente buscan y si hay algo que prefieran evitar (como mariscos).`,
     "ENCUESTADOR"
   );
 
@@ -576,7 +576,7 @@ export function mockSendMessage(roomId: string, payload: SendMessagePayload): Ro
           "agent-encuestador",
           "Encuestador",
           "AGENT",
-          `Anotado ${participant.name} (${summaryParts.join(" · ") || "ok"}). Faltan: ${pending.map((p) => p.name).join(", ")}.`,
+          `Perfecto ${participant.name}, ya tomé nota de lo tuyo. Solo faltan ${pending.map((p) => p.name).join(" y ")} para pasarle todo al Planificador.`,
           "ENCUESTADOR"
         );
       }
@@ -707,9 +707,7 @@ export function mockDispatchAction(roomId: string, action: RoomActionPayload): R
         "agent-reservador",
         "Reservador",
         "AGENT",
-        `¡Reserva confirmada en **${chosen.name}**! Código **${room.booking.confirmationCode}** para ${room.participants.length} personas (${room.booking.dateTime}). Ya pueden descargar la invitación `.concat(
-          "`.ics` en el panel derecho. Paso la posta al **Cobrador**."
-        ),
+        `¡Listo! Ya quedó confirmada la mesa en ${chosen.name} para ${room.participants.length} personas (${room.booking.dateTime}) con el código ${room.booking.confirmationCode}. Les dejé la invitación de calendario a la derecha y le paso la cuenta al Cobrador.`,
         "RESERVADOR"
       );
 
@@ -728,7 +726,7 @@ export function mockDispatchAction(roomId: string, action: RoomActionPayload): R
         "agent-cobrador",
         "Cobrador",
         "AGENT",
-        `¡Ya tengo la cuenta lista! Total estimado **$${room.paymentPlan.total.toFixed(2)} ${room.currency}** (incluyendo 10% de propina). Cada uno tiene su monto y QR en el panel derecho. Cuando paguen marquen "Ya pagué"; yo me encargo de recordar a los pendientes.`,
+        `Ya dividí la cuenta estimada: son $${room.paymentPlan.total.toFixed(2)} ${room.currency} en total con 10% de propina. Cada quien tiene su monto y su QR en el panel; apenas paguen tocan "Ya pagué" y yo me encargo de avisar a los que falten.`,
         "COBRADOR"
       );
       break;
@@ -781,7 +779,7 @@ export function mockDispatchAction(roomId: string, action: RoomActionPayload): R
           "agent-cobrador",
           "Cobrador",
           "AGENT",
-          `¡Pago de **${item.participantName}** recibido! Cuenta al **100% saldada**. **¿Se arma el parkin? ¡Ya quedó!** 🎉`,
+          `Listo el pago de ${item.participantName}, ya estamos al 100%. ¡Nos vemos en el parkin!`,
           "COBRADOR"
         );
       } else {
@@ -790,7 +788,7 @@ export function mockDispatchAction(roomId: string, action: RoomActionPayload): R
           "agent-cobrador",
           "Cobrador",
           "AGENT",
-          `Recibido el pago de **${item.participantName}** ($${item.amount.toFixed(2)}). Solo faltan: ${remaining.map((r) => r.participantName).join(", ")}.`,
+          `Gracias ${item.participantName}, ya anoté tus $${item.amount.toFixed(2)}. Solo faltan ${remaining.map((r) => r.participantName).join(" y ")}.`,
           "COBRADOR"
         );
       }
