@@ -127,8 +127,9 @@ export function MultipanelSimulation({
   const [openedWindows, setOpenedWindows] = useState<WindowOwner[]>(["Juan"]);
   const [windowBanner, setWindowBanner] = useState<string | null>(null);
 
-  // Modal emergente post-chat mostrando cada agente secuencialmente
+  // Modal emergente post-chat mostrando cada agente secuencialmente + ventana final de factura/detalles
   const [showAgentModal, setShowAgentModal] = useState(false);
+  const [showParkinDetails, setShowParkinDetails] = useState(false);
   const [recapIndex, setRecapIndex] = useState(0);
   const [pressingNext, setPressingNext] = useState(false);
 
@@ -237,6 +238,7 @@ export function MultipanelSimulation({
 
     async function runFullFlow() {
       setShowAgentModal(false);
+      setShowParkinDetails(false);
       setRecapIndex(0);
       setOpenedWindows(["Juan"]);
       setActiveWindow("Juan");
@@ -1209,13 +1211,262 @@ export function MultipanelSimulation({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setShowAgentModal(false)}
+                    onClick={() => {
+                      setShowAgentModal(false);
+                      setShowParkinDetails(true);
+                    }}
                     className="inline-flex items-center gap-2 rounded-full bg-[#111318] px-5 py-2.5 font-[family-name:var(--font-display)] text-xs font-bold text-[#FCE895] transition hover:bg-[#262B36]"
                   >
-                    Finalizar en panel de Juan
+                    Ver detalles del parkin
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          VENTANA FINAL: DETALLES COMPLETOS Y FACTURA TRANSPARENTE DEL PARKIN
+          (Con los 4 agentes asomados desde arriba mirando hacia abajo su obra)
+         ===================================================================== */}
+      {showParkinDetails && room && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111318]/55 p-4 backdrop-blur-xs">
+          <div className="animate-window-pop relative w-full max-w-2xl pt-11">
+            {/* Los 4 agentes asomados arriba mirando hacia abajo el trabajo completado */}
+            <div
+              className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-end justify-center gap-5 sm:gap-8"
+              aria-hidden="true"
+            >
+              {(
+                [
+                  { role: "ENCUESTADOR" as AgentRole, bg: "#D5E6FF", rot: "-rotate-6" },
+                  { role: "PLANIFICADOR" as AgentRole, bg: "#E7DCFF", rot: "-rotate-2" },
+                  { role: "RESERVADOR" as AgentRole, bg: "#FCE895", rot: "rotate-2" },
+                  { role: "COBRADOR" as AgentRole, bg: "#CBEFD8", rot: "rotate-6" },
+                ] as const
+              ).map((item, idx) => (
+                <div
+                  key={item.role}
+                  className={`flex flex-col items-center transition-transform ${item.rot}`}
+                >
+                  <div
+                    className="flex h-14 w-14 items-center justify-center rounded-[20px] border-2 border-[#111318] translate-y-2"
+                    style={{ backgroundColor: item.bg }}
+                  >
+                    <AgentDotSprite
+                      role={item.role}
+                      size={38}
+                      animate
+                      animationDelayMs={idx * 180}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Tarjeta de factura y transparencia total */}
+            <div className="relative z-10 flex max-h-[82vh] flex-col overflow-hidden rounded-[32px] border-2 border-[#111318] bg-[#F8F6F0]">
+              {/* Encabezado de factura */}
+              <div className="flex items-start justify-between gap-3 border-b border-[#111318]/10 bg-white px-6 pb-4 pt-7">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#CBEFD8] px-3 py-0.5 text-[11px] font-bold text-[#111318]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Parkin cerrado al 100% · Transparencia total
+                  </span>
+                  <h2 className="mt-1.5 font-[family-name:var(--font-display)] text-2xl font-extrabold text-[#111318]">
+                    {room.title}
+                  </h2>
+                  <p className="font-mono text-xs text-[#111318]/60">
+                    {simulatedUrl} · Código {room.booking?.confirmationCode ?? "PK-OK"}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowParkinDetails(false)}
+                  className="rounded-full bg-[#F8F6F0] p-2 text-[#111318] transition hover:bg-[#EFECE4]"
+                  title="Cerrar detalles"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Cuerpo scrolleable con todos los detalles y factura */}
+              <div className="flex-1 space-y-4 overflow-y-auto p-6">
+                {/* 1. Resumen de lugar y decisiones de los agentes */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-[22px] border border-[#111318]/10 bg-[#FCE895] p-4 text-xs">
+                    <p className="font-bold uppercase tracking-wider text-[#111318]/60">
+                      Lugar reservado
+                    </p>
+                    <p className="mt-1 text-base font-extrabold text-[#111318]">
+                      {room.booking?.venueName ?? "Por confirmar"}
+                    </p>
+                    <p className="mt-1 text-[#111318]/80">
+                      {room.booking?.address}
+                    </p>
+                    <p className="mt-1.5 font-mono font-bold text-[#111318]">
+                      {room.booking?.dateTime} · {room.participants.length} personas
+                    </p>
+                  </div>
+
+                  <div className="rounded-[22px] border border-[#111318]/10 bg-[#E7DCFF] p-4 text-xs">
+                    <p className="font-bold uppercase tracking-wider text-[#111318]/60">
+                      Auditoría de decisiones
+                    </p>
+                    <ul className="mt-1.5 space-y-1 font-medium text-[#111318]">
+                      <li>
+                        • Puntaje ganador:{" "}
+                        <strong className="font-mono">
+                          {room.rankedVenues[0]?.totalScore ?? 96}/100
+                        </strong>{" "}
+                        (35/30/20/15)
+                      </li>
+                      <li>
+                        • Vetos duros respetados:{" "}
+                        <strong>
+                          {room.participants
+                            .flatMap((p) => p.preferences.vetoes)
+                            .map((v) => `no ${v}`)
+                            .join(", ") || "Ninguno"}
+                        </strong>
+                      </li>
+                      <li>
+                        • Lugares descartados por veto:{" "}
+                        <strong className="font-mono">
+                          {
+                            room.rankedVenues.filter(
+                              (v) => v.disqualifiedBy.length > 0
+                            ).length
+                          }
+                        </strong>
+                      </li>
+                      <li>
+                        • Eventos ejecutados por agentes:{" "}
+                        <strong className="font-mono">
+                          {room.agentLogs.length}
+                        </strong>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+
+                {/* 2. Factura detallada 100% transparente */}
+                {room.paymentPlan && (
+                  <div className="rounded-[24px] border border-[#111318]/15 bg-white p-5">
+                    <div className="mb-3 flex items-center justify-between border-b border-dashed border-[#111318]/20 pb-3">
+                      <div>
+                        <h3 className="font-[family-name:var(--font-display)] text-base font-extrabold text-[#111318]">
+                          Factura y Comprobantes Individuales
+                        </h3>
+                        <p className="text-xs text-[#111318]/60">
+                          Split{" "}
+                          {room.paymentPlan.splitMode === "EQUAL"
+                            ? "equitativo"
+                            : "personalizado"}{" "}
+                          · Todos los pagos verificados
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-[#111318] px-3 py-1 font-mono text-xs font-bold text-[#CBEFD8]">
+                        PAGADO 100%
+                      </span>
+                    </div>
+
+                    {/* Líneas de factura */}
+                    <div className="space-y-1.5 text-xs">
+                      <div className="flex justify-between text-[#111318]/75">
+                        <span>
+                          Consumo estimado ({room.participants.length} personas)
+                        </span>
+                        <span className="font-mono font-semibold text-[#111318]">
+                          ${room.paymentPlan.subtotal.toFixed(2)}{" "}
+                          {room.paymentPlan.currency}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-[#111318]/75">
+                        <span>Propina ({room.paymentPlan.tipPercent}%)</span>
+                        <span className="font-mono font-semibold text-[#111318]">
+                          $
+                          {(
+                            room.paymentPlan.total - room.paymentPlan.subtotal
+                          ).toFixed(2)}{" "}
+                          {room.paymentPlan.currency}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex justify-between border-t border-dashed border-[#111318]/20 pt-2 text-sm font-extrabold text-[#111318]">
+                        <span>Total saldado</span>
+                        <span className="font-mono">
+                          ${room.paymentPlan.total.toFixed(2)}{" "}
+                          {room.paymentPlan.currency}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Recibos individuales */}
+                    <div className="mt-4 space-y-2">
+                      {room.paymentPlan.items.map((item, idx) => (
+                        <div
+                          key={item.participantId}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#111318]/10 bg-[#F8F6F0] px-3.5 py-2.5 text-xs"
+                        >
+                          <div>
+                            <p className="font-bold text-[#111318]">
+                              {item.participantName}
+                            </p>
+                            <p className="font-mono text-[10px] text-[#111318]/55">
+                              Recibo #PK-{room.id.toUpperCase()}-0{idx + 1} ·{" "}
+                              {item.paidAt
+                                ? formatShortTime(item.paidAt)
+                                : "Confirmado"}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-[#111318]">
+                              ${item.amount.toFixed(2)} {room.paymentPlan?.currency}
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#CBEFD8] px-2.5 py-0.5 text-[10px] font-bold text-[#111318]">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Pagado
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Footer de acciones finales */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#111318]/10 bg-white px-6 py-3.5">
+                <button
+                  type="button"
+                  onClick={() => setShowParkinDetails(false)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#111318]/20 bg-[#F8F6F0] px-4 py-2 text-xs font-bold text-[#111318] hover:bg-[#EFECE4]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Volver al chat de Juan
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRunId((n) => n + 1)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#FCE895] px-4 py-2 text-xs font-bold text-[#111318] hover:bg-[#F5D75E]"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Repetir recorrido
+                  </button>
+                  <Link
+                    href={`/r/${room.id}`}
+                    target="_blank"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#111318] px-4 py-2 text-xs font-bold text-white hover:bg-[#262B36]"
+                  >
+                    Abrir sala real
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
