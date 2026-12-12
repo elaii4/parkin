@@ -1,20 +1,22 @@
 /**
  * =============================================================================
- * RECORRIDO AUTOMÁTICO MULTIPANEL + RESUMEN SECUENCIAL POR AGENTE — PARKIN
+ * RECORRIDO AUTOMÁTICO POR VENTANAS + MODAL SECUENCIAL DE AGENTES — PARKIN
  * =============================================================================
  * QUÉ HACE:
- *   Fase A (Pasos 1–12): Ejecuta el flujo real contra las APIs `/api/rooms/*`
- *     mostrando 3 ventanas de navegador sincronizadas con dominio realista
- *     `https://parkin.pa/sala/<id>` (Organizador Eli + 2 invitados por link:
- *     Ana y Luis) + feed de actividad en vivo.
- *   Fase B (Post-chat): Al terminar el flujo de chat, muestra secuencialmente
- *     el resultado de cada agente UNO DETRÁS DE OTRO:
- *       1. Encuestador (Preferencias capturadas y vetos)
- *       2. Planificador (Ranking ponderado 35/30/20/15 + vetos duros)
- *       3. Reservador (Reserva confirmada PK-XXXX + Mini Mapa + .ics)
- *       4. Cobrador (Tracker de pagos 100% + QRs + "¡Ya quedó!")
- *     Cada panel hace auto-scroll suave hasta el fondo y luego presiona
- *     automáticamente el botón `Siguiente →` ubicado en el lateral inferior derecho.
+ *   Ejecuta el flujo real de negocio contra `/api/rooms/*` simulando cambios
+ *   de ventana reales del navegador sin romper la secuencia:
+ *     1. Ventana 1 (Juan — Host): crea la sala, genera `https://parkin.pa/sala/<id>`
+ *        + QR y envía sus preferencias en el chat.
+ *     2. ¡Poom! Se abre Ventana 2 (Ana): entra por el link sin login y escribe
+ *        sus preferencias + veto duro ("cero mariscos").
+ *     3. ¡Poom! Se abre Ventana 3 (Luis): entra por el link (junto con Sofía),
+ *        recibe nudge del Encuestador y dispara quórum 75% → Planificador.
+ *     4. Regresa a Ventana 1 (Juan — Host): aprueba el lugar #1 → Reservador
+ *        (código PK + mini mapa + .ics) → Cobrador (split + QR + 100%).
+ *     5. Se abre una **ventana modal emergente** sobre el panel de Juan que
+ *        recorre uno a uno el trabajo de cada agente con **auto-scroll natural
+ *        (`requestAnimationFrame` ease-in-out)** y el botón `Siguiente →` en
+ *        el lateral inferior derecho.
  * =============================================================================
  */
 
@@ -36,6 +38,7 @@ import {
   ShieldAlert,
   Sparkles,
   User,
+  X,
 } from "lucide-react";
 import type { AgentRole, RoomState } from "@/lib/types";
 import {
@@ -55,8 +58,19 @@ interface MultipanelSimulationProps {
   onBackToSplash: () => void;
 }
 
+type WindowOwner = "Juan" | "Ana" | "Luis";
+
 const TOTAL_CHAT_STEPS = 12;
 const SIMULATED_DOMAIN = "parkin.pa";
+
+const WINDOW_THEMES: Record<
+  WindowOwner,
+  { roleLabel: string; accentBg: string; tabDot: string }
+> = {
+  Juan: { roleLabel: "Host", accentBg: "#FCE895", tabDot: "#D9A91C" },
+  Ana: { roleLabel: "Entró por link", accentBg: "#D5E6FF", tabDot: "#3E9CE6" },
+  Luis: { roleLabel: "Entró por link", accentBg: "#E7DCFF", tabDot: "#8F6BFF" },
+};
 
 const RECAP_SLIDES: Array<{
   role: AgentRole;
@@ -67,7 +81,7 @@ const RECAP_SLIDES: Array<{
     role: "ENCUESTADOR",
     title: "1. Encuestador — Preferencias y vetos capturados",
     subtitle:
-      "Extrajo presupuesto, zonas, ambiente y vetos duros directamente de la conversación grupal sin formularios largos.",
+      "Extrajo presupuesto, zonas, ambiente y vetos duros directamente de la conversación grupal.",
   },
   {
     role: "PLANIFICADOR",
@@ -79,7 +93,7 @@ const RECAP_SLIDES: Array<{
     role: "RESERVADOR",
     title: "3. Reservador — Mesa confirmada + Mini Mapa + .ics",
     subtitle:
-      "Emitió el código PK, ubicó el lugar en el mapa y dejó lista la invitación de calendario para los 4.",
+      "Emitió el código PK, ubicó el lugar en el mapa y dejó lista la invitación de calendario.",
   },
   {
     role: "COBRADOR",
@@ -97,162 +111,9 @@ function cleanNatural(text: string): string {
     .trim();
 }
 
-/** Ventana de navegador simulada con dominio realista `parkin.pa/sala/<id>`. */
-function ParticipantWindow({
-  room,
-  participantName,
-  roleLabel,
-  accentBg,
-  typingDraft,
-  isHighlighted,
-}: {
-  room: RoomState;
-  participantName: string;
-  roleLabel: string;
-  accentBg: string;
-  typingDraft?: string;
-  isHighlighted: boolean;
-}) {
-  const endRef = useRef<HTMLDivElement | null>(null);
-  const participant = room.participants.find(
-    (p) => p.name.toLowerCase() === participantName.toLowerCase()
-  );
-  const paymentItem = room.paymentPlan?.items.find(
-    (i) => i.participantId === participant?.id
-  );
-
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [room.messages.length, typingDraft]);
-
-  return (
-    <div
-      className={`flex h-[375px] flex-col overflow-hidden rounded-[26px] border bg-white transition-all duration-300 ${
-        isHighlighted
-          ? "border-[#111318] ring-4 ring-[#FCE895]/75"
-          : "border-[#111318]/15"
-      }`}
-    >
-      {/* Barra superior estilo navegador con dominio real simulado */}
-      <div
-        className="flex items-center justify-between gap-2 border-b border-[#111318]/10 px-3.5 py-2.5"
-        style={{ backgroundColor: accentBg }}
-      >
-        <div className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#111318]/25" />
-          <span className="h-2.5 w-2.5 rounded-full bg-[#111318]/25" />
-          <span className="h-2.5 w-2.5 rounded-full bg-[#111318]/25" />
-        </div>
-
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#111318]">
-          <Globe className="h-3 w-3 shrink-0 text-[#111318]/50" />
-          <span className="truncate">
-            https://{SIMULATED_DOMAIN}/sala/{room.id}
-          </span>
-        </div>
-
-        <span className="shrink-0 rounded-full bg-[#111318] px-2.5 py-0.5 text-[10px] font-bold text-white">
-          {participantName} · {roleLabel}
-        </span>
-      </div>
-
-      {/* Estado de pago por participante */}
-      {paymentItem && (
-        <div className="flex items-center justify-between border-b border-[#111318]/10 bg-[#FAF8F4] px-3.5 py-1.5 text-[11px]">
-          <span className="font-semibold text-[#111318]/70">
-            Tu parte:{" "}
-            <strong className="font-mono text-[#111318]">
-              ${paymentItem.amount.toFixed(2)} {room.currency}
-            </strong>
-          </span>
-          {paymentItem.status === "PAID" ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#CBEFD8] px-2 py-0.5 text-[10px] font-bold text-[#111318]">
-              <CheckCircle2 className="h-3 w-3" />
-              Pagado
-            </span>
-          ) : (
-            <span className="rounded-full bg-[#FCE895] px-2 py-0.5 text-[10px] font-bold text-[#111318]">
-              Pendiente
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* Mensajes vistos desde la perspectiva de este usuario */}
-      <div className="flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3">
-        {room.messages.map((msg) => {
-          const isAgent = msg.senderType === "AGENT";
-          const isSelf =
-            !isAgent &&
-            msg.senderName.toLowerCase() === participantName.toLowerCase();
-          const role: AgentRole = msg.agentRole ?? "SISTEMA";
-          const meta = AGENT_META[role];
-
-          return (
-            <div
-              key={msg.id}
-              className={`flex items-end gap-1.5 ${
-                isSelf ? "justify-end" : "justify-start"
-              }`}
-            >
-              {!isSelf && (
-                <div
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#111318]/10 ${
-                    isAgent ? meta.bubbleClass : "bg-[#F8F6F0]"
-                  }`}
-                >
-                  {isAgent ? (
-                    <AgentDotSprite role={role} size={16} />
-                  ) : (
-                    <User className="h-3 w-3 text-[#111318]/60" />
-                  )}
-                </div>
-              )}
-
-              <div
-                className={`flex max-w-[84%] flex-col ${
-                  isSelf ? "items-end" : "items-start"
-                }`}
-              >
-                <span className="mb-0.5 px-1 text-[9.5px] font-semibold text-[#111318]/55">
-                  {isAgent ? meta.label : msg.senderName} ·{" "}
-                  {formatShortTime(msg.timestamp)}
-                </span>
-                <div
-                  className={`whitespace-pre-line border px-3 py-2 text-[11.5px] leading-snug ${
-                    isAgent
-                      ? `${meta.bubbleClass} rounded-2xl rounded-bl-sm text-[#111318]`
-                      : isSelf
-                      ? "rounded-2xl rounded-br-sm border-[#111318] bg-[#111318] text-white"
-                      : "rounded-2xl rounded-bl-sm border-[#111318]/10 bg-[#F8F6F0] text-[#111318]"
-                  }`}
-                >
-                  {cleanNatural(msg.content)}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-        <div ref={endRef} />
-      </div>
-
-      {/* Input simulado */}
-      <div className="border-t border-[#111318]/10 bg-[#FAF8F4] px-3 py-2">
-        <div className="truncate rounded-full border border-[#111318]/15 bg-white px-3 py-1.5 text-[11px] text-[#111318]">
-          {typingDraft ? (
-            <span className="font-medium text-[#111318]">
-              {typingDraft}
-              <span className="ml-0.5 inline-block h-3 w-0.5 animate-pulse bg-[#111318] align-middle" />
-            </span>
-          ) : (
-            <span className="text-[#111318]/40">
-              Conectado en {SIMULATED_DOMAIN} como {participantName}...
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+/** Curva cúbica suave para un auto-scroll humano y fluido. */
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
 export function MultipanelSimulation({
@@ -260,7 +121,14 @@ export function MultipanelSimulation({
 }: MultipanelSimulationProps) {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [backendMode, setBackendMode] = useState<BackendMode>("live");
-  const [stageMode, setStageMode] = useState<"chat" | "recap">("chat");
+
+  // Ventana actualmente en primer plano (simulando apertura de ventanas de navegador)
+  const [activeWindow, setActiveWindow] = useState<WindowOwner>("Juan");
+  const [openedWindows, setOpenedWindows] = useState<WindowOwner[]>(["Juan"]);
+  const [windowBanner, setWindowBanner] = useState<string | null>(null);
+
+  // Modal emergente post-chat mostrando cada agente secuencialmente
+  const [showAgentModal, setShowAgentModal] = useState(false);
   const [recapIndex, setRecapIndex] = useState(0);
   const [pressingNext, setPressingNext] = useState(false);
 
@@ -268,24 +136,27 @@ export function MultipanelSimulation({
   const [caption, setCaption] = useState(
     "Iniciando simulación completa del flujo de negocio..."
   );
-  const [openGuestWindows, setOpenGuestWindows] = useState<number>(0);
-  const [activeSpeaker, setActiveSpeaker] = useState<string>("Eli");
-  const [typingByUser, setTypingByUser] = useState<Record<string, string>>({});
+  const [typingDraft, setTypingDraft] = useState("");
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState<1 | 2>(1);
   const [runId, setRunId] = useState(1);
   const [busy, setBusy] = useState(false);
 
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
   const recapScrollRef = useRef<HTMLDivElement | null>(null);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const speedRef = useRef(speed);
   speedRef.current = speed;
 
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [room?.messages.length, activeWindow, typingDraft]);
+
   const smartWait = useCallback(
     async (ms: number, isCancelled: () => boolean) => {
       let elapsed = 0;
-      const slice = 100;
+      const slice = 80;
       while (elapsed < ms) {
         if (isCancelled()) return;
         await new Promise((r) => setTimeout(r, slice));
@@ -297,41 +168,85 @@ export function MultipanelSimulation({
     []
   );
 
+  /** Auto-scroll natural a 60fps usando requestAnimationFrame + easeInOutCubic. */
+  const smoothAutoScroll = useCallback(
+    (el: HTMLElement, durationMs: number, isCancelled: () => boolean) =>
+      new Promise<void>((resolve) => {
+        const startTop = el.scrollTop;
+        const maxTop = el.scrollHeight - el.clientHeight;
+        if (maxTop <= 8) {
+          resolve();
+          return;
+        }
+
+        let elapsed = 0;
+        let lastTs = performance.now();
+
+        function frame(now: number) {
+          if (isCancelled()) {
+            resolve();
+            return;
+          }
+          const dt = now - lastTs;
+          lastTs = now;
+
+          if (!pausedRef.current) {
+            elapsed += dt * speedRef.current;
+            const progress = Math.min(1, elapsed / durationMs);
+            el.scrollTop = startTop + (maxTop - startTop) * easeInOutCubic(progress);
+            if (progress >= 1) {
+              resolve();
+              return;
+            }
+          }
+          requestAnimationFrame(frame);
+        }
+
+        requestAnimationFrame(frame);
+      }),
+    []
+  );
+
   // ===========================================================================
-  // FASE A: SECUENCIA AUTOMÁTICA DE 12 PASOS EN LAS 3 VENTANAS DE CHAT
+  // FASE A: SECUENCIA POR VENTANAS (JUAN -> ANA -> LUIS -> JUAN)
   // ===========================================================================
   useEffect(() => {
     let cancelled = false;
     const isCancelled = () => cancelled;
 
-    async function simulateTyping(userName: string, fullText: string) {
-      setActiveSpeaker(userName);
-      const chunkSize = 4;
+    async function switchToWindow(owner: WindowOwner, bannerText: string) {
+      setOpenedWindows((prev) => (prev.includes(owner) ? prev : [...prev, owner]));
+      setActiveWindow(owner);
+      setWindowBanner(bannerText);
+      await smartWait(1100, isCancelled);
+      if (!cancelled) setWindowBanner(null);
+    }
+
+    async function simulateTyping(fullText: string) {
+      const chunkSize = 3;
       for (let i = chunkSize; i <= fullText.length; i += chunkSize) {
         if (isCancelled()) return;
-        setTypingByUser((prev) => ({
-          ...prev,
-          [userName]: fullText.slice(0, i),
-        }));
-        await smartWait(55, isCancelled);
+        setTypingDraft(fullText.slice(0, i));
+        await smartWait(45, isCancelled);
       }
-      setTypingByUser((prev) => ({ ...prev, [userName]: fullText }));
+      setTypingDraft(fullText);
       await smartWait(300, isCancelled);
-      setTypingByUser((prev) => ({ ...prev, [userName]: "" }));
+      setTypingDraft("");
     }
 
     async function runFullFlow() {
-      setStageMode("chat");
+      setShowAgentModal(false);
       setRecapIndex(0);
-      setOpenGuestWindows(0);
+      setOpenedWindows(["Juan"]);
+      setActiveWindow("Juan");
+      setWindowBanner(null);
+      setTypingDraft("");
       setRoom(null);
-      setTypingByUser({});
 
-      // PASO 1: Eli crea la sala y genera el link parkin.pa/sala/<id> + QR
+      // PASO 1: Juan (Host) crea la sala y genera el link parkin.pa/sala/<id>
       setStep(1);
-      setActiveSpeaker("Eli");
       setCaption(
-        "Paso 1/12 — Eli crea «Parkin del Sábado» y genera el link compartible + QR."
+        "Paso 1/12 — Juan (Host) crea «Parkin del Sábado» y genera el link compartible + QR."
       );
       setBusy(true);
       const createdRes = await createRoom({
@@ -339,7 +254,7 @@ export function MultipanelSimulation({
         city: "Ciudad de Panamá",
         currency: "USD",
         targetDate: "Hoy sábado",
-        organizerName: "Eli",
+        organizerName: "Juan",
         guestNames: [],
         useDemoPreset: false,
       });
@@ -348,14 +263,36 @@ export function MultipanelSimulation({
       setBackendMode(createdRes.mode);
       setRoom(current);
       setBusy(false);
-      await smartWait(1400, isCancelled);
+      await smartWait(1300, isCancelled);
 
-      // PASO 2: Se abre Ventana 2 — Ana entra por el link
+      const juan = current.participants.find((p) => p.name === "Juan")!;
+
+      // PASO 2: Juan escribe primero sus preferencias desde su ventana
       setStep(2);
-      setActiveSpeaker("Ana");
-      setOpenGuestWindows(1);
       setCaption(
-        `Paso 2/12 — Se abre Ventana 2: Ana entra por https://${SIMULATED_DOMAIN}/sala/${current.id} sin login.`
+        "Paso 2/12 — Juan escribe sus preferencias en lenguaje natural desde la ventana de Host."
+      );
+      const juanMsg =
+        "Por mí hasta $28 en Casco Viejo, algo rooftop o chill a las 8pm.";
+      await simulateTyping(juanMsg);
+      if (cancelled) return;
+      setBusy(true);
+      current = (
+        await sendRoomMessage(current.id, {
+          senderId: juan.id,
+          senderName: juan.name,
+          content: juanMsg,
+        })
+      ).data;
+      if (cancelled) return;
+      setRoom(current);
+      setBusy(false);
+      await smartWait(1200, isCancelled);
+
+      // PASO 3: ¡Poom! Se abre una nueva ventana para Ana desde el link
+      setStep(3);
+      setCaption(
+        `Paso 3/12 — ¡Se abre nueva ventana! Ana entra por https://${SIMULATED_DOMAIN}/sala/${current.id} sin login.`
       );
       setBusy(true);
       current = (
@@ -364,61 +301,22 @@ export function MultipanelSimulation({
       if (cancelled) return;
       setRoom(current);
       setBusy(false);
-      await smartWait(1200, isCancelled);
-
-      // PASO 3: Se abre Ventana 3 — Luis y Sofía entran por el link
-      setStep(3);
-      setActiveSpeaker("Luis");
-      setOpenGuestWindows(2);
-      setCaption(
-        `Paso 3/12 — Se abre Ventana 3: Luis y Sofía se unen desde https://${SIMULATED_DOMAIN}/sala/${current.id}.`
+      await switchToWindow(
+        "Ana",
+        `Nueva ventana abierta · Ana entró por https://${SIMULATED_DOMAIN}/sala/${current.id}`
       );
-      setBusy(true);
-      current = (
-        await dispatchRoomAction(current.id, { type: "JOIN_GUEST", name: "Luis" })
-      ).data;
       if (cancelled) return;
-      current = (
-        await dispatchRoomAction(current.id, { type: "JOIN_GUEST", name: "Sofía" })
-      ).data;
-      if (cancelled) return;
-      setRoom(current);
-      setBusy(false);
-      await smartWait(1300, isCancelled);
 
-      const eli = current.participants.find((p) => p.name === "Eli")!;
       const ana = current.participants.find((p) => p.name === "Ana")!;
-      const luis = current.participants.find((p) => p.name === "Luis")!;
-      const sofia = current.participants.find((p) => p.name === "Sofía")!;
 
-      // PASO 4: Eli envía preferencias
+      // PASO 4: Ana responde en su ventana con veto duro ("cero mariscos")
       setStep(4);
-      setCaption("Paso 4/12 — Eli escribe sus preferencias desde Ventana 1.");
-      const eliMsg =
-        "Por mí hasta $28 en Casco Viejo, algo rooftop o chill a las 8pm.";
-      await simulateTyping("Eli", eliMsg);
-      if (cancelled) return;
-      setBusy(true);
-      current = (
-        await sendRoomMessage(current.id, {
-          senderId: eli.id,
-          senderName: eli.name,
-          content: eliMsg,
-        })
-      ).data;
-      if (cancelled) return;
-      setRoom(current);
-      setBusy(false);
-      await smartWait(1200, isCancelled);
-
-      // PASO 5: Ana envía preferencias + veto duro ("cero mariscos")
-      setStep(5);
       setCaption(
-        "Paso 5/12 — Ana responde en Ventana 2 con veto duro («cero mariscos»)."
+        "Paso 4/12 — Ana responde en su ventana incluyendo un veto duro («cero mariscos»)."
       );
       const anaMsg =
         "Máximo $25 por Casco Viejo, tapas o rooftop a las 8pm. Cero mariscos porfa!";
-      await simulateTyping("Ana", anaMsg);
+      await simulateTyping(anaMsg);
       if (cancelled) return;
       setBusy(true);
       current = (
@@ -433,11 +331,35 @@ export function MultipanelSimulation({
       setBusy(false);
       await smartWait(1200, isCancelled);
 
-      // PASO 6: Encuestador manda nudge a rezagados
-      setStep(6);
-      setActiveSpeaker("SISTEMA");
+      // PASO 5: ¡Poom! Se abre otra ventana para Luis (y Sofía también entra por el link)
+      setStep(5);
       setCaption(
-        "Paso 6/12 — Encuestador envía recordatorio automático a Luis y Sofía."
+        `Paso 5/12 — ¡Se abre nueva ventana! Luis y Sofía entran por https://${SIMULATED_DOMAIN}/sala/${current.id}.`
+      );
+      setBusy(true);
+      current = (
+        await dispatchRoomAction(current.id, { type: "JOIN_GUEST", name: "Luis" })
+      ).data;
+      if (cancelled) return;
+      current = (
+        await dispatchRoomAction(current.id, { type: "JOIN_GUEST", name: "Sofía" })
+      ).data;
+      if (cancelled) return;
+      setRoom(current);
+      setBusy(false);
+      await switchToWindow(
+        "Luis",
+        `Nueva ventana abierta · Luis entró por https://${SIMULATED_DOMAIN}/sala/${current.id}`
+      );
+      if (cancelled) return;
+
+      const luis = current.participants.find((p) => p.name === "Luis")!;
+      const sofia = current.participants.find((p) => p.name === "Sofía")!;
+
+      // PASO 6: Encuestador manda nudge automático a los rezagados
+      setStep(6);
+      setCaption(
+        "Paso 6/12 — El Encuestador detecta que Luis y Sofía faltan y manda un nudge automático."
       );
       setBusy(true);
       current = (
@@ -446,16 +368,16 @@ export function MultipanelSimulation({
       if (cancelled) return;
       setRoom(current);
       setBusy(false);
-      await smartWait(1300, isCancelled);
+      await smartWait(1200, isCancelled);
 
-      // PASO 7: Luis responde -> Quórum 75% -> Planificador ponderado
+      // PASO 7: Luis responde -> Quórum 75% -> Planificador ponderado!
       setStep(7);
       setCaption(
-        "Paso 7/12 — Luis responde en Ventana 3 → Quórum 75% → Planificador pondera 35/30/20/15."
+        "Paso 7/12 — Luis responde en su ventana → Quórum 75% → El Planificador pondera 35/30/20/15."
       );
       const luisMsg =
         "Me sirve hasta $25 en Casco Viejo o San Francisco, ambiente chill a las 8pm.";
-      await simulateTyping("Luis", luisMsg);
+      await simulateTyping(luisMsg);
       if (cancelled) return;
       setBusy(true);
       current = (
@@ -473,17 +395,22 @@ export function MultipanelSimulation({
       }
       setRoom(current);
       setBusy(false);
-      await smartWait(1800, isCancelled);
+      await smartWait(1500, isCancelled);
 
-      // PASO 8: Eli aprueba ganador -> Reservador (.ics + mapa) + Cobrador
+      // PASO 8: Regresamos a la ventana de Juan (Host) para aprobar y cerrar todo
       setStep(8);
-      setActiveSpeaker("Eli");
+      setCaption(
+        "Paso 8/12 — Regresamos al panel de Juan (Host) para aprobar el ganador y lanzar al Reservador."
+      );
+      await switchToWindow(
+        "Juan",
+        "Regresando a la ventana principal de Juan (Host)"
+      );
+      if (cancelled) return;
+
       const winner = current.rankedVenues.find(
         (v) => v.disqualifiedBy.length === 0
       )?.venue;
-      setCaption(
-        `Paso 8/12 — Eli aprueba "${winner?.name ?? "el ganador"}" → Reservador confirma mesa y Cobrador arma el split.`
-      );
       if (winner) {
         setBusy(true);
         current = (
@@ -496,26 +423,19 @@ export function MultipanelSimulation({
         setRoom(current);
         setBusy(false);
       }
-      await smartWait(1600, isCancelled);
+      await smartWait(1400, isCancelled);
 
-      // PASO 9: Eli y Ana pagan
+      // PASO 9: Juan y Ana pagan
       setStep(9);
-      setActiveSpeaker("Eli");
-      setCaption("Paso 9/12 — Eli y Ana confirman sus pagos (50%).");
+      setCaption("Paso 9/12 — Juan y Ana confirman sus pagos (50%).");
       setBusy(true);
       current = (
         await dispatchRoomAction(current.id, {
           type: "MARK_PAID",
-          participantId: eli.id,
+          participantId: juan.id,
         })
       ).data;
       if (cancelled) return;
-      setRoom(current);
-      setBusy(false);
-      await smartWait(800, isCancelled);
-
-      setActiveSpeaker("Ana");
-      setBusy(true);
       current = (
         await dispatchRoomAction(current.id, {
           type: "MARK_PAID",
@@ -527,11 +447,10 @@ export function MultipanelSimulation({
       setBusy(false);
       await smartWait(1100, isCancelled);
 
-      // PASO 10: Cobrador recuerda a morosos
+      // PASO 10: Cobrador recuerda solo a los morosos (Luis y Sofía)
       setStep(10);
-      setActiveSpeaker("SISTEMA");
       setCaption(
-        "Paso 10/12 — Cobrador recuerda selectivamente solo a Luis y Sofía."
+        "Paso 10/12 — El Cobrador envía recordatorio selectivo únicamente a Luis y Sofía."
       );
       setBusy(true);
       current = (await dispatchRoomAction(current.id, { type: "NUDGE_UNPAID" }))
@@ -539,12 +458,11 @@ export function MultipanelSimulation({
       if (cancelled) return;
       setRoom(current);
       setBusy(false);
-      await smartWait(1200, isCancelled);
+      await smartWait(1100, isCancelled);
 
       // PASO 11: Luis paga
       setStep(11);
-      setActiveSpeaker("Luis");
-      setCaption("Paso 11/12 — Luis paga desde Ventana 3 (75%).");
+      setCaption("Paso 11/12 — Luis confirma su pago con QR (75%).");
       setBusy(true);
       current = (
         await dispatchRoomAction(current.id, {
@@ -555,13 +473,12 @@ export function MultipanelSimulation({
       if (cancelled) return;
       setRoom(current);
       setBusy(false);
-      await smartWait(1000, isCancelled);
+      await smartWait(900, isCancelled);
 
-      // PASO 12: Sofía paga -> 100% -> Pasa automáticamente al Resumen Secuencial por Agente
+      // PASO 12: Sofía paga -> 100% -> Se abre el modal emergente de los 4 agentes sobre Juan
       setStep(12);
-      setActiveSpeaker("SISTEMA");
       setCaption(
-        "Paso 12/12 — ¡100% saldado! Mostrando ahora lo que hizo cada agente paso a paso..."
+        "Paso 12/12 — ¡100% saldado! Abriendo el resumen modal de todo lo que hizo cada agente..."
       );
       setBusy(true);
       current = (
@@ -573,12 +490,11 @@ export function MultipanelSimulation({
       if (cancelled) return;
       setRoom(current);
       setBusy(false);
-      await smartWait(1400, isCancelled);
+      await smartWait(1200, isCancelled);
       if (cancelled) return;
 
-      // Abre Fase B: paneles secuenciales uno detrás de otro
-      setStageMode("recap");
       setRecapIndex(0);
+      setShowAgentModal(true);
     }
 
     runFullFlow().catch(() => {
@@ -591,18 +507,16 @@ export function MultipanelSimulation({
   }, [runId, smartWait]);
 
   // ===========================================================================
-  // FASE B: AUTO-SCROLL HASTA ABAJO + AUTO-CLICK EN "SIGUIENTE →"
+  // FASE B: MODAL EMERGENTE CON AUTO-SCROLL NATURAL + CLIC EN "SIGUIENTE →"
   // ===========================================================================
   useEffect(() => {
-    if (stageMode !== "recap") return;
+    if (!showAgentModal) return;
     let cancelled = false;
     const isCancelled = () => cancelled;
 
-    async function autoScrollAndAdvance() {
-      const container = recapScrollRef.current;
-      if (container) {
-        container.scrollTop = 0;
-      }
+    async function runModalSlide() {
+      const el = recapScrollRef.current;
+      if (el) el.scrollTop = 0;
       setPressingNext(false);
       setCaption(
         `Resumen por agente (${recapIndex + 1}/${RECAP_SLIDES.length}) — ${
@@ -610,31 +524,27 @@ export function MultipanelSimulation({
         }`
       );
 
-      // Pausa breve arriba para leer el título
-      await smartWait(1200, isCancelled);
+      // Pausa natural arriba para leer el encabezado
+      await smartWait(1100, isCancelled);
       if (cancelled) return;
 
-      // Auto-scroll suave hasta llegar al final del panel actual
-      if (container) {
-        const maxScroll = container.scrollHeight - container.clientHeight;
-        if (maxScroll > 10) {
-          const steps = 40;
-          for (let s = 1; s <= steps; s++) {
-            if (cancelled) return;
-            container.scrollTop = (maxScroll * s) / steps;
-            await smartWait(55, isCancelled);
-          }
+      // Auto-scroll fluido a 60fps con curva ease-in-out
+      if (el) {
+        const overflow = el.scrollHeight - el.clientHeight;
+        if (overflow > 12) {
+          const duration = Math.min(4200, Math.max(2000, overflow * 8));
+          await smoothAutoScroll(el, duration, isCancelled);
         }
       }
+      if (cancelled) return;
 
-      // Pausa al final antes de accionar el botón "Siguiente"
+      // Pausa natural al llegar al fondo
       await smartWait(1300, isCancelled);
       if (cancelled) return;
 
       if (recapIndex < RECAP_SLIDES.length - 1) {
-        // Efecto visual de clic en el botón "Siguiente" en la esquina inferior derecha
         setPressingNext(true);
-        await smartWait(380, isCancelled);
+        await smartWait(360, isCancelled);
         if (cancelled) return;
         setPressingNext(false);
         setRecapIndex((prev) => Math.min(RECAP_SLIDES.length - 1, prev + 1));
@@ -645,25 +555,31 @@ export function MultipanelSimulation({
       }
     }
 
-    autoScrollAndAdvance();
+    runModalSlide();
     return () => {
       cancelled = true;
     };
-  }, [stageMode, recapIndex, smartWait]);
+  }, [showAgentModal, recapIndex, smartWait, smoothAutoScroll]);
 
-  const progressPct =
-    stageMode === "chat"
-      ? Math.round((step / (TOTAL_CHAT_STEPS + RECAP_SLIDES.length)) * 100)
-      : Math.round(
-          ((TOTAL_CHAT_STEPS + recapIndex + 1) /
-            (TOTAL_CHAT_STEPS + RECAP_SLIDES.length)) *
-            100
-        );
+  const progressPct = !showAgentModal
+    ? Math.round((step / (TOTAL_CHAT_STEPS + RECAP_SLIDES.length)) * 100)
+    : Math.round(
+        ((TOTAL_CHAT_STEPS + recapIndex + 1) /
+          (TOTAL_CHAT_STEPS + RECAP_SLIDES.length)) *
+          100
+      );
 
   const simulatedUrl = room
     ? `https://${SIMULATED_DOMAIN}/sala/${room.id}`
     : `https://${SIMULATED_DOMAIN}/sala/...`;
 
+  const theme = WINDOW_THEMES[activeWindow];
+  const activeParticipant = room?.participants.find(
+    (p) => p.name.toLowerCase() === activeWindow.toLowerCase()
+  );
+  const activePayment = room?.paymentPlan?.items.find(
+    (i) => i.participantId === activeParticipant?.id
+  );
   const currentSlide = RECAP_SLIDES[recapIndex];
   const slideMeta = AGENT_META[currentSlide.role];
   const respondedCount =
@@ -671,9 +587,9 @@ export function MultipanelSimulation({
 
   return (
     <div className="min-h-screen bg-[#F8F6F0] text-[#111318]">
-      {/* Barra superior de control */}
+      {/* Barra superior de control del recorrido */}
       <header className="sticky top-0 z-30 border-b border-[#111318]/10 bg-[#F8F6F0]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -684,9 +600,7 @@ export function MultipanelSimulation({
               PARKIN
             </button>
             <span className="rounded-full bg-[#E7DCFF] px-3 py-1 text-xs font-bold text-[#111318]">
-              {stageMode === "chat"
-                ? `Conversación Multipanel · ${backendMode === "live" ? "API Real" : "Demo"}`
-                : `Resultados por Agente (${recapIndex + 1}/${RECAP_SLIDES.length})`}
+              Recorrido en Vivo · {backendMode === "live" ? "API Real" : "Demo"}
             </span>
           </div>
 
@@ -717,6 +631,19 @@ export function MultipanelSimulation({
               {speed}x
             </button>
 
+            {room && room.phase === "DONE" && !showAgentModal && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRecapIndex(0);
+                  setShowAgentModal(true);
+                }}
+                className="rounded-full bg-[#D5E6FF] px-3.5 py-1.5 text-xs font-bold text-[#111318] hover:bg-[#BFD8FF]"
+              >
+                Ver resumen de agentes
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setRunId((n) => n + 1)}
@@ -741,7 +668,7 @@ export function MultipanelSimulation({
 
         {/* Barra de narrador + progreso */}
         <div className="border-t border-[#111318]/10 bg-white px-4 py-2.5">
-          <div className="mx-auto flex max-w-[1520px] flex-col gap-1.5">
+          <div className="mx-auto flex max-w-[1440px] flex-col gap-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-2 font-bold text-[#111318]">
                 <Sparkles className="h-3.5 w-3.5 text-[#8F6BFF]" />
@@ -762,64 +689,197 @@ export function MultipanelSimulation({
       </header>
 
       {/* =====================================================================
-          FASE A: VENTANAS MULTIPANEL DEL CHAT + ACTIVIDAD EN VIVO
+          ESCRITORIO PRINCIPAL: VENTANA ACTIVA DEL NAVEGADOR + ACTIVIDAD EN VIVO
          ===================================================================== */}
-      {stageMode === "chat" && room && (
-        <main className="mx-auto grid max-w-[1520px] gap-4 p-4 xl:grid-cols-12">
-          {/* Izquierda (8 cols): Link parkin.pa + 3 Ventanas simultáneas */}
-          <div className="space-y-4 xl:col-span-8">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] border border-[#111318]/10 bg-[#CBEFD8] px-4 py-3">
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#111318]/65">
-                  Link de invitación compartido ({room.participants.length} conectados sin login)
-                </p>
-                <p className="truncate font-mono text-xs font-bold text-[#111318]">
-                  {simulatedUrl}
-                </p>
+      {room && (
+        <main className="mx-auto grid max-w-[1440px] gap-4 p-4 lg:grid-cols-12">
+          {/* Izquierda (8 cols): Ventana de navegador que se "abre" por cada usuario */}
+          <div className="space-y-3 lg:col-span-8">
+            {/* Pestañas de ventanas abiertas en el navegador */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {openedWindows.map((owner) => {
+                  const t = WINDOW_THEMES[owner];
+                  const isCurrent = owner === activeWindow;
+                  return (
+                    <button
+                      key={owner}
+                      type="button"
+                      onClick={() => setActiveWindow(owner)}
+                      style={
+                        isCurrent ? { backgroundColor: t.accentBg } : undefined
+                      }
+                      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
+                        isCurrent
+                          ? "border-[#111318] text-[#111318]"
+                          : "border-[#111318]/10 bg-white text-[#111318]/55 hover:text-[#111318]"
+                      }`}
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: t.tabDot }}
+                      />
+                      Ventana: {owner} ({t.roleLabel})
+                    </button>
+                  );
+                })}
               </div>
-              <QrCodeSvg payload={simulatedUrl} sizeClass="h-12 w-12" />
+
+              <div className="hidden items-center gap-2 rounded-full border border-[#111318]/10 bg-[#CBEFD8] px-3 py-1 text-[11px] font-bold text-[#111318] sm:inline-flex">
+                <span>{room.participants.length} conectados sin login</span>
+              </div>
             </div>
 
-            <ParticipantWindow
-              room={room}
-              participantName="Eli"
-              roleLabel="Organizador"
-              accentBg="#FCE895"
-              typingDraft={typingByUser["Eli"]}
-              isHighlighted={activeSpeaker === "Eli"}
-            />
-
-            {openGuestWindows > 0 && (
-              <div className="grid gap-4 md:grid-cols-2">
-                <ParticipantWindow
-                  room={room}
-                  participantName="Ana"
-                  roleLabel="Entró por link"
-                  accentBg="#D5E6FF"
-                  typingDraft={typingByUser["Ana"]}
-                  isHighlighted={activeSpeaker === "Ana"}
-                />
-
-                {openGuestWindows >= 2 ? (
-                  <ParticipantWindow
-                    room={room}
-                    participantName="Luis"
-                    roleLabel="Entró por link"
-                    accentBg="#E7DCFF"
-                    typingDraft={typingByUser["Luis"]}
-                    isHighlighted={activeSpeaker === "Luis"}
-                  />
-                ) : (
-                  <div className="flex h-[375px] items-center justify-center rounded-[26px] border border-dashed border-[#111318]/20 bg-white/60 p-6 text-center text-xs font-semibold text-[#111318]/50">
-                    Abriendo ventana de Luis desde {simulatedUrl}...
-                  </div>
-                )}
+            {/* Banner animado cuando "poom" se abre otra ventana */}
+            {windowBanner && (
+              <div className="animate-window-pop flex items-center justify-center gap-2 rounded-full bg-[#111318] px-4 py-2 text-xs font-bold text-[#FCE895]">
+                <Globe className="h-3.5 w-3.5" />
+                {windowBanner}
               </div>
             )}
+
+            {/* Ventana de navegador en primer plano (key={activeWindow} dispara el efecto "poom" al cambiar) */}
+            <section
+              key={activeWindow}
+              className="animate-window-pop flex h-[560px] flex-col overflow-hidden rounded-[28px] border border-[#111318]/15 bg-white"
+            >
+              {/* Barra de título + URL realista parkin.pa */}
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-[#111318]/10 px-4 py-3"
+                style={{ backgroundColor: theme.accentBg }}
+              >
+                <div className="flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-full bg-[#111318]/25" />
+                  <span className="h-3 w-3 rounded-full bg-[#111318]/25" />
+                  <span className="h-3 w-3 rounded-full bg-[#111318]/25" />
+                </div>
+
+                <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full bg-white/90 px-3.5 py-1 font-mono text-xs font-semibold text-[#111318]">
+                  <Globe className="h-3.5 w-3.5 shrink-0 text-[#111318]/50" />
+                  <span className="truncate">{simulatedUrl}</span>
+                </div>
+
+                <span className="shrink-0 rounded-full bg-[#111318] px-3 py-1 text-xs font-bold text-white">
+                  {activeWindow} · {theme.roleLabel}
+                </span>
+              </div>
+
+              {/* Cinta informativa del link/QR (solo visible para Juan Host en los primeros pasos) o estado de pago */}
+              {activePayment ? (
+                <div className="flex items-center justify-between border-b border-[#111318]/10 bg-[#FAF8F4] px-5 py-2 text-xs">
+                  <span className="font-semibold text-[#111318]/75">
+                    Tu parte en {room.title}:{" "}
+                    <strong className="font-mono text-[#111318]">
+                      ${activePayment.amount.toFixed(2)} {room.currency}
+                    </strong>
+                  </span>
+                  {activePayment.status === "PAID" ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#CBEFD8] px-2.5 py-0.5 text-[11px] font-bold text-[#111318]">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Pagado
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-[#FCE895] px-2.5 py-0.5 text-[11px] font-bold text-[#111318]">
+                      Pendiente
+                    </span>
+                  )}
+                </div>
+              ) : (
+                activeWindow === "Juan" && (
+                  <div className="flex items-center justify-between gap-3 border-b border-[#111318]/10 bg-[#FAF8F4] px-5 py-2 text-xs">
+                    <span className="font-medium text-[#111318]/75">
+                      Link compartido con el grupo:{" "}
+                      <strong className="font-mono text-[#111318]">
+                        {simulatedUrl}
+                      </strong>
+                    </span>
+                    <QrCodeSvg payload={simulatedUrl} sizeClass="h-9 w-9" />
+                  </div>
+                )
+              )}
+
+              {/* Hilo del chat visto desde la ventana del usuario activo */}
+              <div className="flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
+                {room.messages.map((msg) => {
+                  const isAgent = msg.senderType === "AGENT";
+                  const isSelf =
+                    !isAgent &&
+                    msg.senderName.toLowerCase() === activeWindow.toLowerCase();
+                  const role: AgentRole = msg.agentRole ?? "SISTEMA";
+                  const meta = AGENT_META[role];
+
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`flex items-end gap-2.5 ${
+                        isSelf ? "justify-end" : "justify-start"
+                      }`}
+                    >
+                      {!isSelf && (
+                        <div
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border border-[#111318]/10 ${
+                            isAgent ? meta.bubbleClass : "bg-[#F8F6F0]"
+                          }`}
+                        >
+                          {isAgent ? (
+                            <AgentDotSprite role={role} size={24} />
+                          ) : (
+                            <User className="h-4 w-4 text-[#111318]/65" />
+                          )}
+                        </div>
+                      )}
+
+                      <div
+                        className={`flex max-w-[80%] flex-col ${
+                          isSelf ? "items-end" : "items-start"
+                        }`}
+                      >
+                        <div className="mb-1 flex items-center gap-2 px-1 text-[11px]">
+                          <span className="font-semibold text-[#111318]">
+                            {isAgent ? meta.label : msg.senderName}
+                          </span>
+                          <span className="font-mono text-[10px] text-[#111318]/45">
+                            {formatShortTime(msg.timestamp)}
+                          </span>
+                        </div>
+                        <div
+                          className={`whitespace-pre-line border px-4 py-3 text-[13.5px] leading-relaxed ${
+                            isAgent
+                              ? `${meta.bubbleClass} rounded-[22px] rounded-bl-[6px] text-[#111318]`
+                              : isSelf
+                              ? "rounded-[22px] rounded-br-[6px] border-[#111318] bg-[#111318] text-white"
+                              : "rounded-[22px] rounded-bl-[6px] border-[#111318]/10 bg-[#F8F6F0] text-[#111318]"
+                          }`}
+                        >
+                          {cleanNatural(msg.content)}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div ref={chatEndRef} />
+              </div>
+
+              {/* Barra inferior de escritura */}
+              <div className="border-t border-[#111318]/10 bg-[#FAF8F4] px-4 py-3">
+                <div className="rounded-full border border-[#111318]/15 bg-white px-4 py-2.5 text-sm text-[#111318]">
+                  {typingDraft ? (
+                    <span className="font-medium text-[#111318]">
+                      {typingDraft}
+                      <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-[#111318] align-middle" />
+                    </span>
+                  ) : (
+                    <span className="text-[#111318]/40">
+                      Escribe como {activeWindow} en {SIMULATED_DOMAIN}...
+                    </span>
+                  )}
+                </div>
+              </div>
+            </section>
           </div>
 
           {/* Derecha (4 cols): Actividad en vivo parpadeando en el color de cada agente */}
-          <aside className="xl:col-span-4">
+          <aside className="lg:col-span-4">
             <div className="rounded-[28px] border border-[#111318]/10 bg-white p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -834,9 +894,11 @@ export function MultipanelSimulation({
                 </span>
               </div>
 
-              <div className="max-h-[710px] space-y-2 overflow-y-auto pr-1">
+              <div className="max-h-[550px] space-y-2 overflow-y-auto pr-1">
                 {[...room.agentLogs]
-                  .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
+                  .sort(
+                    (a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)
+                  )
                   .slice(0, 14)
                   .map((evt, idx) => {
                     const isLatest = idx === 0;
@@ -888,236 +950,261 @@ export function MultipanelSimulation({
       )}
 
       {/* =====================================================================
-          FASE B: RESUMEN SECUENCIAL POR AGENTE (AUTO-SCROLL + BOTÓN SIGUIENTE)
+          FASE B: VENTANA MODAL EMERGENTE SECUENCIAL POR AGENTE (AUTO-SCROLL)
          ===================================================================== */}
-      {stageMode === "recap" && room && (
-        <main className="relative mx-auto max-w-4xl px-4 py-6 pb-24">
-          {/* Píldoras de los 4 agentes para ver o saltar al que quieras */}
-          <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
-            {RECAP_SLIDES.map((s, idx) => {
-              const m = AGENT_META[s.role];
-              const isActive = idx === recapIndex;
-              return (
-                <button
-                  key={s.role}
-                  type="button"
-                  onClick={() => setRecapIndex(idx)}
-                  style={
-                    isActive
-                      ? { backgroundColor: m.pulseBgHex, borderColor: m.accentHex }
-                      : undefined
-                  }
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
-                    isActive
-                      ? "text-[#111318]"
-                      : "border-[#111318]/10 bg-white text-[#111318]/55 hover:text-[#111318]"
-                  }`}
-                >
-                  <AgentDotSprite role={s.role} size={18} animate={isActive} />
-                  {m.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Cabecera del agente en foco */}
-          <div
-            className="mb-4 flex items-center gap-3.5 rounded-[28px] border p-5"
-            style={{
-              backgroundColor: slideMeta.pulseBgHex,
-              borderColor: `${slideMeta.accentHex}66`,
-            }}
-          >
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#111318]/10 bg-white">
-              <AgentDotSprite role={currentSlide.role} size={38} animate />
-            </div>
-            <div>
-              <h2 className="font-[family-name:var(--font-display)] text-lg font-extrabold text-[#111318] sm:text-xl">
-                {currentSlide.title}
-              </h2>
-              <p className="mt-0.5 text-xs font-medium text-[#111318]/75">
-                {currentSlide.subtitle}
-              </p>
-            </div>
-          </div>
-
-          {/* Contenedor con auto-scroll suave mostrando el panel completo del agente actual */}
-          <div
-            ref={recapScrollRef}
-            className="max-h-[58vh] space-y-4 overflow-y-auto rounded-[30px] border border-[#111318]/10 bg-white p-4"
-          >
-            {/* SLIDE 1: ENCUESTADOR — Preferencias capturadas */}
-            {recapIndex === 0 && (
-              <div className="rounded-[24px] border border-[#111318]/10 bg-[#D5E6FF] p-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-2xl border border-[#111318]/10 bg-white">
-                      <AgentDotSprite role="ENCUESTADOR" size={24} />
-                    </div>
-                    <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-[#111318]">
-                      Preferencias capturadas
-                    </h3>
-                  </div>
-                  <span className="rounded-full bg-white px-3 py-0.5 font-mono text-xs font-bold text-[#111318]">
-                    {respondedCount}/{room.participants.length} listos
-                  </span>
-                </div>
-
-                <div className="space-y-2.5">
-                  {room.participants.map((p) => (
-                    <div
-                      key={p.id}
-                      className="rounded-[18px] border border-[#111318]/10 bg-white px-4 py-3 text-xs"
+      {showAgentModal && room && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111318]/50 p-4 backdrop-blur-xs">
+          <div className="animate-window-pop relative flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-[32px] border border-[#111318]/15 bg-[#F8F6F0]">
+            {/* Barra superior del modal con pestañas de los 4 agentes + botón cerrar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#111318]/10 bg-white px-5 py-3.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {RECAP_SLIDES.map((s, idx) => {
+                  const m = AGENT_META[s.role];
+                  const isActive = idx === recapIndex;
+                  return (
+                    <button
+                      key={s.role}
+                      type="button"
+                      onClick={() => setRecapIndex(idx)}
+                      style={
+                        isActive
+                          ? {
+                              backgroundColor: m.pulseBgHex,
+                              borderColor: m.accentHex,
+                            }
+                          : undefined
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition ${
+                        isActive
+                          ? "text-[#111318]"
+                          : "border-[#111318]/10 bg-[#F8F6F0] text-[#111318]/55 hover:text-[#111318]"
+                      }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-[#111318]">
-                          {p.name}
-                          {p.isOrganizer && (
-                            <span className="ml-1.5 rounded-full bg-[#F8F6F0] px-2 py-0.5 text-[10px] font-semibold text-[#111318]/70">
-                              Org
+                      <AgentDotSprite
+                        role={s.role}
+                        size={16}
+                        animate={isActive}
+                      />
+                      {m.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowAgentModal(false)}
+                className="rounded-full bg-[#F8F6F0] p-1.5 text-[#111318] transition hover:bg-[#EFECE4]"
+                title="Cerrar modal y volver a la ventana de Juan"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Cabecera del agente actual dentro del modal */}
+            <div
+              className="flex items-center gap-3 border-b border-[#111318]/10 px-5 py-3.5"
+              style={{ backgroundColor: slideMeta.pulseBgHex }}
+            >
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#111318]/10 bg-white">
+                <AgentDotSprite role={currentSlide.role} size={34} animate />
+              </div>
+              <div>
+                <h2 className="font-[family-name:var(--font-display)] text-base font-extrabold text-[#111318] sm:text-lg">
+                  {currentSlide.title}
+                </h2>
+                <p className="text-xs font-medium text-[#111318]/75">
+                  {currentSlide.subtitle}
+                </p>
+              </div>
+            </div>
+
+            {/* Contenido con auto-scroll suave a 60fps */}
+            <div
+              ref={recapScrollRef}
+              className="flex-1 space-y-4 overflow-y-auto p-5"
+            >
+              {/* SLIDE 1: ENCUESTADOR */}
+              {recapIndex === 0 && (
+                <div className="rounded-[24px] border border-[#111318]/10 bg-[#D5E6FF] p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-2xl border border-[#111318]/10 bg-white">
+                        <AgentDotSprite role="ENCUESTADOR" size={24} />
+                      </div>
+                      <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-[#111318]">
+                        Preferencias capturadas
+                      </h3>
+                    </div>
+                    <span className="rounded-full bg-white px-3 py-0.5 font-mono text-xs font-bold text-[#111318]">
+                      {respondedCount}/{room.participants.length} listos
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {room.participants.map((p) => (
+                      <div
+                        key={p.id}
+                        className="rounded-[18px] border border-[#111318]/10 bg-white px-4 py-3 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-[#111318]">
+                            {p.name}
+                            {p.isOrganizer && (
+                              <span className="ml-1.5 rounded-full bg-[#F8F6F0] px-2 py-0.5 text-[10px] font-semibold text-[#111318]/70">
+                                Host
+                              </span>
+                            )}
+                          </span>
+                          {p.preferences.responded ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#CBEFD8] px-2.5 py-0.5 text-[10px] font-bold text-[#111318]">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Capturado
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FCE895] px-2.5 py-0.5 text-[10px] font-bold text-[#111318]">
+                              <Clock className="h-3 w-3" />
+                              Pendiente ({p.nudgeCount})
                             </span>
                           )}
-                        </span>
-                        {p.preferences.responded ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#CBEFD8] px-2.5 py-0.5 text-[10px] font-bold text-[#111318]">
-                            <CheckCircle2 className="h-3 w-3" />
-                            Capturado
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FCE895] px-2.5 py-0.5 text-[10px] font-bold text-[#111318]">
-                            <Clock className="h-3 w-3" />
-                            Pendiente ({p.nudgeCount})
-                          </span>
+                        </div>
+                        {p.preferences.responded && (
+                          <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                            {p.preferences.budgetMax && (
+                              <span className="rounded-full bg-[#CBEFD8] px-2.5 py-0.5 font-mono text-[#111318]">
+                                ≤ ${p.preferences.budgetMax}
+                              </span>
+                            )}
+                            {p.preferences.zones.map((z) => (
+                              <span
+                                key={z}
+                                className="rounded-full bg-[#D5E6FF] px-2.5 py-0.5 text-[#111318]"
+                              >
+                                {z}
+                              </span>
+                            ))}
+                            {p.preferences.vibes.map((v) => (
+                              <span
+                                key={v}
+                                className="rounded-full bg-[#E7DCFF] px-2.5 py-0.5 text-[#111318]"
+                              >
+                                {v}
+                              </span>
+                            ))}
+                            {p.preferences.vetoes.map((veto) => (
+                              <span
+                                key={veto}
+                                className="inline-flex items-center gap-1 rounded-full bg-[#FFD6DC] px-2.5 py-0.5 text-[#111318]"
+                              >
+                                <ShieldAlert className="h-3 w-3" />
+                                no {veto}
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </div>
-                      {p.preferences.responded && (
-                        <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                          {p.preferences.budgetMax && (
-                            <span className="rounded-full bg-[#CBEFD8] px-2.5 py-0.5 font-mono text-[#111318]">
-                              ≤ ${p.preferences.budgetMax}
-                            </span>
-                          )}
-                          {p.preferences.zones.map((z) => (
-                            <span
-                              key={z}
-                              className="rounded-full bg-[#D5E6FF] px-2.5 py-0.5 text-[#111318]"
-                            >
-                              {z}
-                            </span>
-                          ))}
-                          {p.preferences.vibes.map((v) => (
-                            <span
-                              key={v}
-                              className="rounded-full bg-[#E7DCFF] px-2.5 py-0.5 text-[#111318]"
-                            >
-                              {v}
-                            </span>
-                          ))}
-                          {p.preferences.vetoes.map((veto) => (
-                            <span
-                              key={veto}
-                              className="inline-flex items-center gap-1 rounded-full bg-[#FFD6DC] px-2.5 py-0.5 text-[#111318]"
-                            >
-                              <ShieldAlert className="h-3 w-3" />
-                              no {veto}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* SLIDE 2: PLANIFICADOR — Ranking ponderado completo */}
-            {recapIndex === 1 && room.rankedVenues.length > 0 && (
-              <ScoreCard
-                rankedVenues={room.rankedVenues}
-                selectedVenueId={room.selectedVenueId}
-                canApprove={false}
-                busy={false}
-                currency={room.currency}
-                onApproveVenue={async () => {}}
-              />
-            )}
-
-            {/* SLIDE 3: RESERVADOR — Reserva + Mini Mapa + .ics */}
-            {recapIndex === 2 && room.booking && (
-              <BookingCard booking={room.booking} />
-            )}
-
-            {/* SLIDE 4: COBRADOR — Tracker 100% + Banner "¡Ya quedó!" */}
-            {recapIndex === 3 && room.paymentPlan && (
-              <div className="space-y-4">
-                <div className="relative flex items-center gap-3 overflow-hidden rounded-[26px] border border-[#111318]/10 bg-[#FAD8EA] p-4">
-                  <OrganicScallopShape
-                    fill="#F4B6D7"
-                    className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 opacity-90"
-                  />
-                  <div className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#111318]/10 bg-white">
-                    <AgentDotSprite role="SISTEMA" size={32} animate />
-                  </div>
-                  <div className="relative z-10">
-                    <p className="font-[family-name:var(--font-display)] text-lg font-extrabold text-[#111318]">
-                      ¿Se arma el parkin? ¡Ya quedó!
-                    </p>
-                    <p className="text-xs text-[#111318]/75">
-                      Los 4 agentes completaron todo el flujo de punta a punta al
-                      100%.
-                    </p>
+                    ))}
                   </div>
                 </div>
+              )}
 
-                <PaymentCard
-                  paymentPlan={room.paymentPlan}
+              {/* SLIDE 2: PLANIFICADOR */}
+              {recapIndex === 1 && room.rankedVenues.length > 0 && (
+                <ScoreCard
+                  rankedVenues={room.rankedVenues}
+                  selectedVenueId={room.selectedVenueId}
+                  canApprove={false}
                   busy={false}
-                  onAction={async () => {}}
+                  currency={room.currency}
+                  onApproveVenue={async () => {}}
                 />
+              )}
+
+              {/* SLIDE 3: RESERVADOR CON MINI MAPA */}
+              {recapIndex === 2 && room.booking && (
+                <BookingCard booking={room.booking} />
+              )}
+
+              {/* SLIDE 4: COBRADOR 100% */}
+              {recapIndex === 3 && room.paymentPlan && (
+                <div className="space-y-4">
+                  <div className="relative flex items-center gap-3 overflow-hidden rounded-[26px] border border-[#111318]/10 bg-[#FAD8EA] p-4">
+                    <OrganicScallopShape
+                      fill="#F4B6D7"
+                      className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 opacity-90"
+                    />
+                    <div className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#111318]/10 bg-white">
+                      <AgentDotSprite role="SISTEMA" size={32} animate />
+                    </div>
+                    <div className="relative z-10">
+                      <p className="font-[family-name:var(--font-display)] text-lg font-extrabold text-[#111318]">
+                        ¿Se arma el parkin? ¡Ya quedó!
+                      </p>
+                      <p className="text-xs text-[#111318]/75">
+                        Los 4 agentes completaron todo el flujo de punta a punta
+                        al 100%.
+                      </p>
+                    </div>
+                  </div>
+
+                  <PaymentCard
+                    paymentPlan={room.paymentPlan}
+                    busy={false}
+                    onAction={async () => {}}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Footer del modal con botones en el lateral inferior derecho */}
+            <div className="flex items-center justify-between gap-2 border-t border-[#111318]/10 bg-white px-5 py-3">
+              <span className="font-mono text-xs font-bold text-[#111318]/55">
+                Agente {recapIndex + 1} de {RECAP_SLIDES.length}
+              </span>
+
+              <div className="flex items-center gap-2">
+                {recapIndex > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setRecapIndex((i) => Math.max(0, i - 1))}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#111318]/20 bg-[#F8F6F0] px-4 py-2 text-xs font-bold text-[#111318] transition hover:bg-[#EFECE4]"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    Anterior
+                  </button>
+                )}
+
+                {recapIndex < RECAP_SLIDES.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRecapIndex((i) =>
+                        Math.min(RECAP_SLIDES.length - 1, i + 1)
+                      )
+                    }
+                    className={`inline-flex items-center gap-2 rounded-full bg-[#111318] px-5 py-2.5 font-[family-name:var(--font-display)] text-xs font-bold text-white transition-all ${
+                      pressingNext
+                        ? "scale-95 ring-4 ring-[#FCE895]"
+                        : "hover:bg-[#262B36]"
+                    }`}
+                  >
+                    Siguiente
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowAgentModal(false)}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#111318] px-5 py-2.5 font-[family-name:var(--font-display)] text-xs font-bold text-[#FCE895] transition hover:bg-[#262B36]"
+                  >
+                    Finalizar en panel de Juan
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
-            )}
+            </div>
           </div>
-
-          {/* Botones flotantes en el lateral inferior derecho (Siguiente → / Anterior) */}
-          <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2">
-            {recapIndex > 0 && (
-              <button
-                type="button"
-                onClick={() => setRecapIndex((i) => Math.max(0, i - 1))}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#111318]/20 bg-white px-4 py-3 text-xs font-bold text-[#111318] transition hover:bg-[#EFECE4]"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Anterior
-              </button>
-            )}
-
-            {recapIndex < RECAP_SLIDES.length - 1 ? (
-              <button
-                type="button"
-                onClick={() =>
-                  setRecapIndex((i) => Math.min(RECAP_SLIDES.length - 1, i + 1))
-                }
-                className={`inline-flex items-center gap-2 rounded-full bg-[#111318] px-6 py-3 font-[family-name:var(--font-display)] text-sm font-bold text-white transition-all ${
-                  pressingNext
-                    ? "scale-95 ring-4 ring-[#FCE895]"
-                    : "hover:bg-[#262B36]"
-                }`}
-              >
-                Siguiente
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setStageMode("chat")}
-                className="inline-flex items-center gap-2 rounded-full bg-[#111318] px-6 py-3 font-[family-name:var(--font-display)] text-sm font-bold text-[#FCE895] transition hover:bg-[#262B36]"
-              >
-                Ver chat multipanel
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-        </main>
+        </div>
       )}
     </div>
   );

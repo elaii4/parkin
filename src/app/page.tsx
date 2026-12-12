@@ -177,7 +177,7 @@ export default function HomePage() {
   }, []);
   const [city, setCity] = useState("Ciudad de Panamá");
   const [targetDate, setTargetDate] = useState("Hoy sábado");
-  const [organizerName, setOrganizerName] = useState("Eli");
+  const [organizerName, setOrganizerName] = useState("Juan");
   const [createdRoomId, setCreatedRoomId] = useState<string | null>(null);
   const [showQr, setShowQr] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);

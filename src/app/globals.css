@@ -87,10 +87,27 @@
   animation: live-event-pulse 1.6s ease-in-out infinite;
 }
 
+/* Efecto de apertura natural cuando "poom" se abre otra ventana de navegador o modal */
+@keyframes window-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+}
+
+.animate-window-pop {
+  animation: window-pop-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-parkin-hop,
   .animate-blob-drift,
-  .animate-live-event {
+  .animate-live-event,
+  .animate-window-pop {
     animation: none;
   }
 }
