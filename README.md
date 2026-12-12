@@ -1,5 +1,7 @@
 # Parkin — "¿Se arma el parkin? Ya quedó."
 
+**Demo en vivo (Vercel):** https://parkin-amber.vercel.app
+
 Sistema multi-agente (Encuestador, Planificador ponderado, Reservador y Cobrador) construido con Next.js App Router, TypeScript, Vercel AI SDK (Gemini) y Upstash Redis para coordinar salidas grupales de punta a punta.
 
 ## Arquitectura
@@ -15,3 +17,9 @@ Consulta [PLAN_3_DEVS.md](./PLAN_3_DEVS.md) para ver la propiedad de archivos, r
 2. Al hacer `git push origin <tu-rama>`:
    - GitHub Actions ejecuta validación automática (`typecheck`, `lint`, `build`).
    - El watcher de **Antigravity** detecta commits nuevos, revisa el diff (tipos, arquitectura y conflictos), valida el proyecto e integra automáticamente a `main` si todo pasa limpio.
+
+## Despliegue Continuo (Vercel + GitHub Actions)
+- **URL de producción:** https://parkin-amber.vercel.app (`GET /api/health` para verificar estado).
+- **Workflow automático:** [.github/workflows/deploy-vercel.yml](./.github/workflows/deploy-vercel.yml) despliega `main` a Vercel en cada `push`.
+  - Para activarlo desde GitHub Actions, agrega el secret `VERCEL_TOKEN` en **GitHub → Settings → Secrets and variables → Actions** (el workflow ya usa por defecto `VERCEL_ORG_ID` y `VERCEL_PROJECT_ID` del proyecto en Vercel, o puedes sobreescribirlos como secrets).
+- **Variables de entorno en Vercel:** configura en **Vercel → Settings → Environment Variables** las claves de [.env.example](./.env.example): `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GOOGLE_PLACES_API_KEY` (opcional) y `NEXT_PUBLIC_API_MODE`.
