@@ -149,7 +149,7 @@ export function ChatPanel({
           1. ESCENARIO ATMOSFÉRICO DEL AGENTE ACTIVO (ESTILO REFERENCIA IMAGE8)
          ===================================================================== */}
       <div
-        className={`relative flex flex-col items-center overflow-hidden border-b border-[#111318]/10 bg-gradient-to-b px-5 pb-4 pt-5 text-center transition-colors duration-500 ${stage.gradientClass}`}
+        className={`relative flex flex-col items-center overflow-hidden bg-gradient-to-b px-5 pb-3 pt-5 text-center transition-colors duration-500 ${stage.gradientClass}`}
       >
         {/* Etiqueta superior discreta con contador de mensajes */}
         <div className="mb-2 flex w-full items-center justify-between text-[11px] font-semibold text-[#111318]/65">
@@ -202,67 +202,74 @@ export function ChatPanel({
       </div>
 
       {/* =====================================================================
-          2. HILO DE MENSAJES DEL CHAT GRUPAL (CÁPSULAS NATURALES)
+          2. HILO DE MENSAJES DEL CHAT GRUPAL (TRANSICIÓN DIFUMINADA SIN LÍNEA)
          ===================================================================== */}
-      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-        {room.messages.map((msg) => {
-          const isAgent = msg.senderType === "AGENT";
-          const isSelf = !isAgent && msg.senderId === activeParticipant.id;
-          const role = msg.agentRole ?? "SISTEMA";
-          const agentVisual = AGENT_META[role];
+      <div className="relative flex-1 min-h-0">
+        {/* Difuminado superior para fundir el escenario con los mensajes al hacer scroll */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-8 bg-gradient-to-b from-white via-white/80 to-transparent"
+          aria-hidden="true"
+        />
+        <div className="h-full space-y-4 overflow-y-auto px-5 pb-4 pt-6">
+          {room.messages.map((msg) => {
+            const isAgent = msg.senderType === "AGENT";
+            const isSelf = !isAgent && msg.senderId === activeParticipant.id;
+            const role = msg.agentRole ?? "SISTEMA";
+            const agentVisual = AGENT_META[role];
 
-          return (
-            <div
-              key={msg.id}
-              className={`flex items-end gap-2.5 ${
-                isSelf ? "justify-end" : "justify-start"
-              }`}
-            >
-              {/* Avatar lateral solo para mensajes de agentes o de otros invitados */}
-              {!isSelf && (
-                <div
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border border-[#111318]/10 ${
-                    isAgent ? agentVisual.bubbleClass : "bg-[#F8F6F0]"
-                  }`}
-                >
-                  {isAgent ? (
-                    <AgentDotSprite role={role} size={24} />
-                  ) : (
-                    <User className="h-4 w-4 text-[#111318]/65" />
-                  )}
-                </div>
-              )}
-
+            return (
               <div
-                className={`flex max-w-[80%] flex-col ${
-                  isSelf ? "items-end" : "items-start"
+                key={msg.id}
+                className={`flex items-end gap-2.5 ${
+                  isSelf ? "justify-end" : "justify-start"
                 }`}
               >
-                <div className="mb-1 flex items-center gap-2 px-1 text-[11px]">
-                  <span className="font-semibold text-[#111318]">
-                    {isAgent ? agentVisual.label : msg.senderName}
-                  </span>
-                  <span className="font-mono text-[10px] text-[#111318]/45">
-                    {formatShortTime(msg.timestamp)}
-                  </span>
-                </div>
+                {/* Avatar lateral solo para mensajes de agentes o de otros invitados */}
+                {!isSelf && (
+                  <div
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border border-[#111318]/10 ${
+                      isAgent ? agentVisual.bubbleClass : "bg-[#F8F6F0]"
+                    }`}
+                  >
+                    {isAgent ? (
+                      <AgentDotSprite role={role} size={24} />
+                    ) : (
+                      <User className="h-4 w-4 text-[#111318]/65" />
+                    )}
+                  </div>
+                )}
 
                 <div
-                  className={`whitespace-pre-line border px-4 py-3 text-[13.5px] leading-relaxed ${
-                    isAgent
-                      ? `${agentVisual.bubbleClass} rounded-[22px] rounded-bl-[6px] text-[#111318]`
-                      : isSelf
-                      ? "rounded-[22px] rounded-br-[6px] border-[#111318] bg-[#111318] text-white"
-                      : "rounded-[22px] rounded-bl-[6px] border-[#111318]/10 bg-[#F8F6F0] text-[#111318]"
+                  className={`flex max-w-[80%] flex-col ${
+                    isSelf ? "items-end" : "items-start"
                   }`}
                 >
-                  {cleanNaturalText(msg.content)}
+                  <div className="mb-1 flex items-center gap-2 px-1 text-[11px]">
+                    <span className="font-semibold text-[#111318]">
+                      {isAgent ? agentVisual.label : msg.senderName}
+                    </span>
+                    <span className="font-mono text-[10px] text-[#111318]/45">
+                      {formatShortTime(msg.timestamp)}
+                    </span>
+                  </div>
+
+                  <div
+                    className={`whitespace-pre-line border px-4 py-3 text-[13.5px] leading-relaxed ${
+                      isAgent
+                        ? `${agentVisual.bubbleClass} rounded-[22px] rounded-bl-[6px] text-[#111318]`
+                        : isSelf
+                        ? "rounded-[22px] rounded-br-[6px] border-[#111318] bg-[#111318] text-white"
+                        : "rounded-[22px] rounded-bl-[6px] border-[#111318]/10 bg-[#F8F6F0] text-[#111318]"
+                    }`}
+                  >
+                    {cleanNaturalText(msg.content)}
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-        <div ref={endRef} />
+            );
+          })}
+          <div ref={endRef} />
+        </div>
       </div>
 
       {/* Chips de respuesta rápida durante POLLING */}
