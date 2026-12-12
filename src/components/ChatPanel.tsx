@@ -1,11 +1,18 @@
 /**
  * =============================================================================
- * PANEL DE CHAT GRUPAL BENTO — PERSONA 1 (FRONTEND)
+ * PANEL DE CHAT GRUPAL CON ESCENARIO VIVO DE AGENTE — PERSONA 1 (FRONTEND)
  * =============================================================================
  * QUÉ HACE:
- *   Conversación grupal en tarjeta Bento blanca (`rounded-[28px]`, cero sombras
- *   pesadas) donde cada agente aparece identificado con su personaje pixel-art
- *   (`AgentDotSprite`) y burbuja pastel de alto contraste.
+ *   Combina dos zonas en una tarjeta Bento unificada (`rounded-[28px]`):
+ *     1. **Escenario del Agente Activo** (inspirado en referencia visual):
+ *        - Fondo pastel atmosférico que transiciona según la fase actual.
+ *        - Nuestro personaje pixel-art original (`AgentDotSprite`) en gran
+ *          formato sobre una forma orgánica flotante.
+ *        - Titular editorial de alto contraste + dial de barras verticales +
+ *          selector en píldoras que resalta qué agente tiene la posta.
+ *     2. **Hilo de Chat Grupal**:
+ *        - Mensajes de los participantes y de los 4 agentes con respuestas
+ *          rápidas y barra de envío tipo píldora.
  * =============================================================================
  */
 
@@ -13,9 +20,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Send, User } from "lucide-react";
-import type { Participant, RoomState } from "@/lib/types";
+import type { AgentRole, Participant, RoomPhase, RoomState } from "@/lib/types";
 import { AGENT_META, formatShortTime } from "./agent-meta";
-import { AgentDotSprite } from "./AgentDotSprite";
+import { AgentDotSprite, OrganicScallopShape } from "./AgentDotSprite";
 
 interface ChatPanelProps {
   room: RoomState;
@@ -28,6 +35,78 @@ const QUICK_PROMPTS = [
   "Máx $25 en Casco Viejo, algo chill o rooftop a las 8pm. Cero mariscos!",
   "Hasta $20 por San Francisco, cerveza o pizza casual a las 8pm.",
   "Puedo $30 en Casco Viejo, tapas con buena música después de las 8pm.",
+];
+
+/** Configuración visual del escenario superior según la fase activa de la sala. */
+const STAGE_BY_PHASE: Record<
+  RoomPhase,
+  {
+    role: AgentRole;
+    headline: string;
+    subtitle: string;
+    gradientClass: string;
+    scallopFill: string;
+    barActiveColor: string;
+    pillActiveBg: string;
+  }
+> = {
+  POLLING: {
+    role: "ENCUESTADOR",
+    headline: "¿Qué vibra y presupuesto traen?",
+    subtitle: "Escribe libre en el chat; yo estructuro preferencias y vetos.",
+    gradientClass: "from-[#CFE4FF] via-[#E5F0FF] to-white",
+    scallopFill: "#B3D4FF",
+    barActiveColor: "#3E9CE6",
+    pillActiveBg: "bg-[#BFE0FF]",
+  },
+  PLANNING: {
+    role: "PLANIFICADOR",
+    headline: "¿Cuál de estos lugares elegimos?",
+    subtitle: "Ya filtré vetos duros y calculé el ranking ponderado (35/30/20/15).",
+    gradientClass: "from-[#E1D2FF] via-[#EFE7FF] to-white",
+    scallopFill: "#CEB8FF",
+    barActiveColor: "#8F6BFF",
+    pillActiveBg: "bg-[#DAC7FF]",
+  },
+  RESERVING: {
+    role: "RESERVADOR",
+    headline: "¡Confirmando la mesa del grupo!",
+    subtitle: "Generando código PK y tu archivo .ics de calendario.",
+    gradientClass: "from-[#FCE482] via-[#FDF0B8] to-white",
+    scallopFill: "#F5D458",
+    barActiveColor: "#D9A91C",
+    pillActiveBg: "bg-[#FCE482]",
+  },
+  COLLECTING: {
+    role: "COBRADOR",
+    headline: "¿Quién ya pasó su parte?",
+    subtitle: "Cada invitado tiene su QR; yo le recuerdo solo a los pendientes.",
+    gradientClass: "from-[#C0ECD1] via-[#DEF6E7] to-white",
+    scallopFill: "#9CE0B7",
+    barActiveColor: "#3BC279",
+    pillActiveBg: "bg-[#B8EBC9]",
+  },
+  DONE: {
+    role: "SISTEMA",
+    headline: "¿Se arma el parkin? ¡Ya quedó!",
+    subtitle: "Mesa reservada, calendario listo y 100% de la cuenta saldada.",
+    gradientClass: "from-[#F8CCE3] via-[#FCE4F1] to-white",
+    scallopFill: "#F2AED2",
+    barActiveColor: "#F26EA8",
+    pillActiveBg: "bg-[#F8CCE3]",
+  },
+};
+
+const STAGE_AGENTS: Array<{ role: AgentRole; label: string }> = [
+  { role: "ENCUESTADOR", label: "Encuestador" },
+  { role: "PLANIFICADOR", label: "Planificador" },
+  { role: "RESERVADOR", label: "Reservador" },
+  { role: "COBRADOR", label: "Cobrador" },
+];
+
+/** Alturas simétricas (en px) para el dial de barras verticales estilo wave. */
+const TICK_HEIGHTS = [
+  8, 10, 12, 14, 17, 20, 23, 27, 31, 36, 42, 36, 31, 27, 23, 20, 17, 14, 12, 10, 8,
 ];
 
 /** Renderiza segmentos **en negrita** de forma segura sin dangerouslySetInnerHTML. */
@@ -54,6 +133,8 @@ export function ChatPanel({
   const [draft, setDraft] = useState("");
   const endRef = useRef<HTMLDivElement | null>(null);
 
+  const stage = STAGE_BY_PHASE[room.phase];
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [room.messages.length]);
@@ -67,23 +148,94 @@ export function ChatPanel({
   }
 
   return (
-    <section className="flex h-[calc(100vh-146px)] min-h-[540px] flex-col rounded-[28px] border border-[#111318]/10 bg-white">
-      {/* Cabecera del chat */}
-      <div className="flex items-center justify-between border-b border-[#111318]/10 px-5 py-3.5">
-        <div>
-          <h2 className="font-[family-name:var(--font-display)] text-base font-bold text-[#111318]">
-            Chat del Grupo
-          </h2>
-          <p className="text-xs text-[#111318]/60">
-            Los 4 agentes coordinan aquí sin que nadie persiga a los demás
-          </p>
+    <section className="flex h-[calc(100vh-146px)] min-h-[600px] flex-col overflow-hidden rounded-[28px] border border-[#111318]/10 bg-white">
+      {/* =====================================================================
+          1. ESCENARIO ATMOSFÉRICO DEL AGENTE ACTIVO (ESTILO REFERENCIA IMAGE8)
+         ===================================================================== */}
+      <div
+        className={`relative flex flex-col items-center overflow-hidden border-b border-[#111318]/10 bg-gradient-to-b px-5 pb-4 pt-5 text-center transition-colors duration-500 ${stage.gradientClass}`}
+      >
+        {/* Etiqueta superior discreta con contador de mensajes */}
+        <div className="mb-2 flex w-full items-center justify-between text-[11px] font-semibold text-[#111318]/65">
+          <span className="rounded-full bg-white/80 px-3 py-1 text-[#111318]">
+            Coordinación en vivo
+          </span>
+          <span className="rounded-full bg-white/80 px-3 py-1 font-mono text-[#111318]">
+            {room.messages.length} msgs
+          </span>
         </div>
-        <span className="rounded-full bg-[#F8F6F0] px-3 py-1 font-mono text-[11px] font-semibold text-[#111318]">
-          {room.messages.length} msgs
-        </span>
+
+        {/* Personaje pixel-art original protagonista sobre forma orgánica */}
+        <div className="relative my-1 flex h-24 w-24 items-center justify-center">
+          <OrganicScallopShape
+            fill={stage.scallopFill}
+            className="pointer-events-none absolute inset-0 h-full w-full opacity-90 animate-blob-drift"
+          />
+          <div className="relative z-10 flex h-16 w-16 items-center justify-center rounded-[22px] border border-[#111318]/10 bg-white/90">
+            <AgentDotSprite role={stage.role} size={46} animate />
+          </div>
+        </div>
+
+        {/* Titular editorial contrastado */}
+        <h2 className="mt-1 font-[family-name:var(--font-display)] text-xl font-extrabold tracking-tight text-[#111318] sm:text-2xl">
+          {stage.headline}
+        </h2>
+        <p className="mt-0.5 max-w-md text-xs font-medium text-[#111318]/65">
+          {stage.subtitle}
+        </p>
+
+        {/* Dial de barras verticales (resalta las barras centrales con el color del agente) */}
+        <div
+          className="mt-3 flex h-11 items-end justify-center gap-1"
+          aria-hidden="true"
+        >
+          {TICK_HEIGHTS.map((h, i) => {
+            const distanceFromCenter = Math.abs(i - 10);
+            const isCenter = distanceFromCenter === 0;
+            const isNearCenter = distanceFromCenter <= 3;
+            return (
+              <span
+                key={i}
+                className={`w-[3px] rounded-full transition-all duration-300 ${
+                  busy && isNearCenter ? "animate-pulse" : ""
+                }`}
+                style={{
+                  height: `${h}px`,
+                  backgroundColor: isCenter
+                    ? stage.barActiveColor
+                    : isNearCenter
+                    ? `${stage.barActiveColor}88`
+                    : "rgba(17, 19, 24, 0.12)",
+                }}
+              />
+            );
+          })}
+        </div>
+
+        {/* Selector horizontal en píldoras de los 4 agentes (resaltando al activo) */}
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          {STAGE_AGENTS.map((ag) => {
+            const isActive = stage.role === ag.role;
+            return (
+              <span
+                key={ag.role}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-all ${
+                  isActive
+                    ? `${stage.pillActiveBg} text-[#111318] ring-4 ring-white`
+                    : "bg-white/70 text-[#111318]/45"
+                }`}
+              >
+                <AgentDotSprite role={ag.role} size={16} />
+                {ag.label}
+              </span>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Lista de mensajes */}
+      {/* =====================================================================
+          2. HILO DE MENSAJES DEL CHAT GRUPAL
+         ===================================================================== */}
       <div className="flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
         {room.messages.map((msg) => {
           const isAgent = msg.senderType === "AGENT";
