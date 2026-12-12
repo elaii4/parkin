@@ -256,7 +256,10 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
             </div>
           )}
 
-          {room.agentLogs.slice(0, 12).map((evt, idx) => {
+          {[...room.agentLogs]
+            .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
+            .slice(0, 12)
+            .map((evt, idx) => {
             const isLatest = idx === 0 && room.phase !== "DONE";
             const evtMeta = AGENT_META[evt.agent];
             return (

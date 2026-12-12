@@ -15,10 +15,9 @@
 
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Copy, Link2, QrCode } from "lucide-react";
+import { ArrowRight, Check, Copy, Link2, Play, QrCode } from "lucide-react";
 import type { AgentRole } from "@/lib/types";
 import { createRoom } from "@/lib/api-client";
 import {
@@ -27,6 +26,8 @@ import {
   OrganicScallopShape,
 } from "@/components/AgentDotSprite";
 import { QrCodeSvg } from "@/components/QrCodeSvg";
+import { SplashShowcase } from "@/components/SplashShowcase";
+import { MultipanelSimulation } from "@/components/MultipanelSimulation";
 
 /**
  * Tarjeta Bento con burbuja orgánica reactiva al cursor:
@@ -161,7 +162,19 @@ const AGENTS_BENTO: Array<{
 
 export default function HomePage() {
   const router = useRouter();
+  const [viewMode, setViewMode] = useState<"splash" | "tour" | "manual">("splash");
   const [title, setTitle] = useState("Parkin del Sábado");
+
+  // Permite abrir directamente el modo manual con /?mode=manual
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "manual") {
+      setViewMode("manual");
+    } else if (params.get("mode") === "tour") {
+      setViewMode("tour");
+    }
+  }, []);
   const [city, setCity] = useState("Ciudad de Panamá");
   const [targetDate, setTargetDate] = useState("Hoy sábado");
   const [organizerName, setOrganizerName] = useState("Eli");
@@ -232,20 +245,42 @@ export default function HomePage() {
     }
   }
 
+  if (viewMode === "splash") {
+    return (
+      <SplashShowcase
+        onStartTour={() => setViewMode("tour")}
+        onOpenManual={() => setViewMode("manual")}
+      />
+    );
+  }
+
+  if (viewMode === "tour") {
+    return <MultipanelSimulation onBackToSplash={() => setViewMode("splash")} />;
+  }
+
   return (
     <main className="min-h-screen bg-[#F8F6F0] px-4 py-8 text-[#111318] sm:px-6 lg:px-10 lg:py-12">
       <div className="mx-auto max-w-6xl space-y-5">
         {/* Barra superior minimalista con wordmark editorial tipo BORECK */}
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/"
+          <button
+            type="button"
+            onClick={() => setViewMode("splash")}
             className="font-[family-name:var(--font-brand)] text-3xl leading-none tracking-[-0.04em] text-[#111318] uppercase transition-opacity hover:opacity-75 sm:text-4xl"
-            title="Ir al inicio de Parkin"
+            title="Volver al Splash de Parkin"
           >
             PARKIN
-          </Link>
+          </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setViewMode("tour")}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#111318] px-3.5 py-1 text-xs font-bold text-white transition hover:bg-[#262B36]"
+            >
+              <Play className="h-3 w-3 fill-white" />
+              Recorrido automático
+            </button>
             <span className="rounded-full bg-[#FAD8EA] px-3 py-1 text-xs font-semibold text-[#111318]">
               4 Agentes Autónomos
             </span>
