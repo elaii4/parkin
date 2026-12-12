@@ -180,13 +180,18 @@ export default function HomePage() {
             <div className="relative z-10 mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[#111318]/10 pt-5">
               <div className="flex items-center gap-2">
                 {(["ENCUESTADOR", "PLANIFICADOR", "RESERVADOR", "COBRADOR"] as AgentRole[]).map(
-                  (role) => (
+                  (role, idx) => (
                     <div
                       key={role}
-                      className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#111318]/10 bg-[#F8F6F0]"
+                      className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#111318]/10 bg-[#F8F6F0] transition-transform duration-200 hover:scale-110"
                       title={role}
                     >
-                      <AgentDotSprite role={role} size={30} />
+                      <AgentDotSprite
+                        role={role}
+                        size={30}
+                        animate
+                        animationDelayMs={idx * 220}
+                      />
                     </div>
                   )
                 )}
@@ -221,8 +226,8 @@ export default function HomePage() {
                   Crea la sala en 1 paso y comparte el link o usa el simulador.
                 </p>
               </div>
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FCE895]">
-                <AgentDotSprite role="SISTEMA" size={28} />
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FCE895] transition-transform duration-200 hover:scale-110">
+                <AgentDotSprite role="SISTEMA" size={28} animate animationDelayMs={300} />
               </div>
             </div>
 
@@ -308,7 +313,7 @@ export default function HomePage() {
 
         {/* FILA INFERIOR BENTO: 4 Tarjetas Modulares Pastel con Personajes Pixel-Art */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {AGENTS_BENTO.map((agent) => (
+          {AGENTS_BENTO.map((agent, idx) => (
             <article
               key={agent.role}
               className={`relative overflow-hidden rounded-[28px] border border-[#111318]/10 p-5 ${agent.cardBg}`}
@@ -320,8 +325,13 @@ export default function HomePage() {
 
               {/* Reemplazo de la píldora de número/nombre por el personaje pixel-art */}
               <div className="relative z-10 flex items-center justify-between gap-2">
-                <div className="flex h-14 w-14 items-center justify-center rounded-[20px] border border-[#111318]/10 bg-white">
-                  <AgentDotSprite role={agent.role} size={38} />
+                <div className="flex h-14 w-14 items-center justify-center rounded-[20px] border border-[#111318]/10 bg-white transition-transform duration-200 hover:scale-110">
+                  <AgentDotSprite
+                    role={agent.role}
+                    size={38}
+                    animate
+                    animationDelayMs={idx * 240}
+                  />
                 </div>
                 <span className="rounded-full bg-white/80 px-3 py-1 font-mono text-[11px] font-semibold text-[#111318]">
                   {agent.tagline}

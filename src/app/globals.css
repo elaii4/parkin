@@ -29,3 +29,31 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(17, 19, 24, 0.35);
 }
+
+/* Animación idle simple y notoria (saltito + leve inclinación) para los Parkin Dots */
+@keyframes parkin-hop {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-5px) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  70% {
+    transform: translateY(-2.5px) rotate(3deg);
+  }
+}
+
+.animate-parkin-hop {
+  animation: parkin-hop 1.9s ease-in-out infinite;
+  transform-origin: center bottom;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-parkin-hop {
+    animation: none;
+  }
+}

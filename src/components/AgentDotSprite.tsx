@@ -23,12 +23,18 @@ interface AgentDotSpriteProps {
   /** Tamaño en px del cuadrado del sprite (default: 36). */
   size?: number;
   className?: string;
+  /** Activa el saltito animado (`animate-parkin-hop`) para la pantalla principal. */
+  animate?: boolean;
+  /** Retraso en ms para escalonar la ola de saltos entre los 4 agentes. */
+  animationDelayMs?: number;
 }
 
 export function AgentDotSprite({
   role,
   size = 36,
   className = "",
+  animate = false,
+  animationDelayMs = 0,
 }: AgentDotSpriteProps) {
   return (
     <svg
@@ -36,7 +42,12 @@ export function AgentDotSprite({
       height={size}
       viewBox="0 0 16 16"
       shapeRendering="crispEdges"
-      className={`shrink-0 ${className}`}
+      style={
+        animate && animationDelayMs > 0
+          ? { animationDelay: `${animationDelayMs}ms` }
+          : undefined
+      }
+      className={`shrink-0 ${animate ? "animate-parkin-hop" : ""} ${className}`}
       role="img"
       aria-label={`Personaje original del agente ${role}`}
     >
