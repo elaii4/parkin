@@ -104,7 +104,7 @@ export function ScoreCard({
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#111318] font-mono text-xs font-bold text-white">
-                      #{idx + 1}
+                      {idx + 1}.
                     </span>
                     <h4 className="text-sm font-bold text-[#111318]">
                       {item.venue.name}

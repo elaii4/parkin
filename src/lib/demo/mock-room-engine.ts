@@ -430,23 +430,35 @@ function maybeTransitionToPlanning(room: RoomState, forceClose = false): void {
 
   room.phase = "PLANNING";
   room.rankedVenues = runWeightedScoring(room);
-  const top = room.rankedVenues.find((r) => r.disqualifiedBy.length === 0);
+  const eligibleTop = room.rankedVenues
+    .filter((r) => r.disqualifiedBy.length === 0)
+    .slice(0, 3);
+  const top = eligibleTop[0];
   const disqCount = room.rankedVenues.filter((r) => r.disqualifiedBy.length > 0).length;
 
   pushLog(
     room,
     "PLANIFICADOR",
     "Algoritmo ponderado ejecutado",
-    `Quórum ${Math.round(ratio * 100)}% alcanzado. ${disqCount} lugar(es) descartados por veto duro. Top #1: ${top?.venue.name ?? "N/A"} (${top?.totalScore ?? 0}/100).`
+    `Quórum ${Math.round(ratio * 100)}% alcanzado. ${disqCount} lugar(es) descartados por veto duro. Mejor opción: ${top?.venue.name ?? "N/A"} (${top?.totalScore ?? 0}/100).`
   );
+
+  const numberedOptions = eligibleTop
+    .map(
+      (item, idx) =>
+        `${idx + 1}. ${item.venue.name} (${item.venue.zone}, ~$${item.venue.avgPrice}/pers, ${item.totalScore}/100)`
+    )
+    .join("\n");
 
   pushMessage(
     room,
     "agent-planificador",
     "Planificador",
     "AGENT",
-    top
-      ? `Ya crucé lo que dijo todo el grupo. Descarté ${disqCount} opción(es) por sus vetos y la mejor apuesta es ${top.venue.name} en ${top.venue.zone} (${top.totalScore}/100, ronda los $${top.venue.avgPrice} por persona). Dale aprobar a tu favorito a la derecha y reservamos de una.`
+    eligibleTop.length > 0
+      ? `Ya crucé lo que dijo el grupo${
+          disqCount > 0 ? ` y descarté ${disqCount} lugar(es) por sus vetos` : ""
+        }. Estas son las mejores opciones:\n${numberedOptions}\nElige tu favorita en el panel derecho para reservar de una.`
       : "No encontré opciones que cumplan todos los vetos a la vez; revisa el panel derecho para elegir manualmente.",
     "PLANIFICADOR"
   );

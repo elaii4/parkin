@@ -105,15 +105,19 @@ const STAGE_AGENTS: Array<{ role: AgentRole; label: string }> = [
 ];
 
 /**
- * Limpia cualquier rastro de sintaxis Markdown (**, __, `, #) que pueda venir
- * de un LLM para que las cápsulas siempre se lean como conversación natural.
+ * Limpia sintaxis Markdown (**, __, `, #) y normaliza listas de opciones
+ * para que las cápsulas se lean como conversación natural y las opciones
+ * aparezcan siempre en líneas numeradas limpias (1. ..., 2. ..., 3. ...).
  */
 function cleanNaturalText(text: string): string {
   return text
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .replace(/__([^_]+)__/g, "$1")
     .replace(/`([^`]+)`/g, "$1")
-    .replace(/^#+\s+/gm, "");
+    .replace(/^#+\s+/gm, "")
+    .replace(/(?:^|\s)#(\d+)\b[:.)-]?\s*/g, "\n$1. ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 export function ChatPanel({
@@ -244,7 +248,7 @@ export function ChatPanel({
                 </div>
 
                 <div
-                  className={`border px-4 py-3 text-[13.5px] leading-relaxed ${
+                  className={`whitespace-pre-line border px-4 py-3 text-[13.5px] leading-relaxed ${
                     isAgent
                       ? `${agentVisual.bubbleClass} rounded-[22px] rounded-bl-[6px] text-[#111318]`
                       : isSelf
