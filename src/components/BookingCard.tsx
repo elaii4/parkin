@@ -74,6 +74,57 @@ export function BookingCard({ booking }: BookingCardProps) {
         </p>
       </div>
 
+      {/* Mini mapa Bento estilizado de la ubicación confirmada */}
+      <div className="relative z-10 mt-3 overflow-hidden rounded-[20px] border border-[#111318]/12 bg-[#F4F1E8]">
+        <svg
+          viewBox="0 0 360 120"
+          className="h-28 w-full"
+          role="img"
+          aria-label={`Mini mapa de ubicación: ${booking.venueName}`}
+        >
+          {/* Agua / bahía sutil */}
+          <path
+            d="M270 0 L360 0 L360 120 L250 120 Q285 70 270 0 Z"
+            fill="#CFE6FA"
+          />
+          {/* Bloques urbanos */}
+          <rect x="18" y="14" width="66" height="34" rx="8" fill="#E9E4D8" />
+          <rect x="98" y="14" width="76" height="34" rx="8" fill="#E9E4D8" />
+          <rect x="188" y="14" width="64" height="34" rx="8" fill="#E9E4D8" />
+          <rect x="18" y="64" width="84" height="40" rx="8" fill="#E9E4D8" />
+          <rect x="116" y="64" width="68" height="40" rx="8" fill="#CBEFD8" />
+          <rect x="198" y="64" width="54" height="40" rx="8" fill="#E9E4D8" />
+          {/* Avenidas principales */}
+          <path
+            d="M0 56 L280 56 M91 0 L91 120 M181 0 L181 120"
+            stroke="#FFFFFF"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          {/* Ruta punteada hacia el lugar */}
+          <path
+            d="M42 96 Q92 96 92 56 T181 56 L181 44"
+            fill="none"
+            stroke="#111318"
+            strokeWidth="2.5"
+            strokeDasharray="4 4"
+            strokeLinecap="round"
+          />
+          {/* Halo del pin */}
+          <circle cx="181" cy="42" r="14" fill="#FF6B57" fillOpacity="0.22" />
+          <circle cx="181" cy="42" r="6.5" fill="#111318" />
+          <circle cx="181" cy="42" r="2.8" fill="#FCE895" />
+        </svg>
+
+        <div className="pointer-events-none absolute left-3 top-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#111318]/15 bg-white/95 px-2.5 py-1 text-[10px] font-bold text-[#111318]">
+          <MapPin className="h-3 w-3 text-[#FF6B57]" />
+          {booking.venueName}
+        </div>
+        <span className="pointer-events-none absolute bottom-2 right-2.5 rounded-full bg-[#111318] px-2.5 py-0.5 font-mono text-[9.5px] font-bold text-[#FCE895]">
+          8 min · Casco Viejo
+        </span>
+      </div>
+
       <div className="relative z-10 mt-3 flex items-center justify-between gap-2">
         <span className="font-mono text-[11px] font-medium text-[#111318]/65">
           {booking.provider === "external" ? "API Externa" : "BookingProvider"}
