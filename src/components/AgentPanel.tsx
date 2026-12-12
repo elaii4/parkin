@@ -43,7 +43,7 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
   );
 
   return (
-    <aside className="flex h-[calc(100vh-146px)] min-h-[540px] flex-col gap-3.5 overflow-y-auto pr-1">
+    <aside className="space-y-3.5 lg:max-h-[calc(100vh-146px)] lg:overflow-y-auto lg:pr-1">
       {/* 1. Banner de celebración orgánica cuando el ciclo cierra al 100% */}
       {room.phase === "DONE" && (
         <div className="relative flex items-center gap-3 overflow-hidden rounded-[28px] border border-[#111318]/10 bg-[#FAD8EA] p-4">
@@ -208,37 +208,70 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
         </div>
       </div>
 
-      {/* 5. Feed de trazabilidad en vivo */}
+      {/* 5. Feed de trazabilidad en vivo con indicador y parpadeo en acción activa */}
       <div className="rounded-[28px] border border-[#111318]/10 bg-white p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <Activity className="h-4 w-4 text-[#111318]" />
-          <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-[#111318]">
-            Actividad en vivo
-          </h3>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-[#111318]" />
+            <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-[#111318]">
+              Actividad en vivo
+            </h3>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#CBEFD8] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#111318]">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#279A5C] opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#279A5C]" />
+            </span>
+            {busy ? "Procesando" : "En vivo"}
+          </span>
         </div>
 
         <div className="space-y-2">
-          {room.agentLogs.slice(0, 12).map((evt) => (
-            <div
-              key={evt.id}
-              className="flex items-start gap-2.5 rounded-[18px] border border-[#111318]/10 bg-[#F8F6F0] p-2.5 text-xs"
-            >
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-[#111318]/10 bg-white">
-                <AgentDotSprite role={evt.agent} size={18} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-[#111318]">{evt.title}</span>
-                  <span className="font-mono text-[10px] text-[#111318]/50">
-                    {formatShortTime(evt.timestamp)}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-[#111318]/70">
-                  {evt.detail}
-                </p>
-              </div>
+          {busy && (
+            <div className="flex items-center gap-2.5 rounded-[18px] border border-[#111318]/25 bg-[#FCE895] p-2.5 text-xs animate-pulse">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#111318]" />
+              <span className="font-bold text-[#111318]">
+                Agente ejecutando acción en este momento...
+              </span>
             </div>
-          ))}
+          )}
+
+          {room.agentLogs.slice(0, 12).map((evt, idx) => {
+            const isLatest = idx === 0 && room.phase !== "DONE";
+            return (
+              <div
+                key={evt.id}
+                className={`flex items-start gap-2.5 rounded-[18px] border p-2.5 text-xs transition-colors ${
+                  isLatest
+                    ? "animate-live-event border-[#111318]/30 bg-white"
+                    : "border-[#111318]/10 bg-[#F8F6F0]"
+                }`}
+              >
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-[#111318]/10 bg-white">
+                  <AgentDotSprite role={evt.agent} size={18} animate={isLatest} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 font-bold text-[#111318]">
+                      {isLatest && (
+                        <span className="relative flex h-2 w-2 shrink-0">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#46C27E] opacity-80" />
+                          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#279A5C]" />
+                        </span>
+                      )}
+                      {evt.title}
+                    </span>
+                    <span className="font-mono text-[10px] text-[#111318]/50">
+                      {formatShortTime(evt.timestamp)}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-[#111318]/70">
+                    {evt.detail}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </aside>

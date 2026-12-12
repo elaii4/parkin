@@ -70,9 +70,26 @@
   will-change: transform;
 }
 
+/* Parpadeo suave para la acción más reciente en "Actividad en vivo" */
+@keyframes live-event-pulse {
+  0%, 100% {
+    background-color: #FFFFFF;
+    border-color: rgba(17, 19, 24, 0.25);
+  }
+  50% {
+    background-color: #FFF4C7;
+    border-color: rgba(17, 19, 24, 0.45);
+  }
+}
+
+.animate-live-event {
+  animation: live-event-pulse 1.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-parkin-hop,
-  .animate-blob-drift {
+  .animate-blob-drift,
+  .animate-live-event {
     animation: none;
   }
 }
