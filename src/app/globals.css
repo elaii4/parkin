@@ -52,8 +52,27 @@
   will-change: transform;
 }
 
+/* Movimiento orgánico suave continuo para las burbujas dentro de las tarjetas Bento */
+@keyframes blob-drift {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1) rotate(0deg);
+  }
+  33% {
+    transform: translate(-10px, -8px) scale(1.06) rotate(8deg);
+  }
+  66% {
+    transform: translate(6px, -12px) scale(0.96) rotate(-6deg);
+  }
+}
+
+.animate-blob-drift {
+  animation: blob-drift 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-parkin-hop {
+  .animate-parkin-hop,
+  .animate-blob-drift {
     animation: none;
   }
 }

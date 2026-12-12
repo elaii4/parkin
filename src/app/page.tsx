@@ -27,6 +27,95 @@ import {
   OrganicScallopShape,
 } from "@/components/AgentDotSprite";
 
+/**
+ * Tarjeta Bento con burbuja orgánica reactiva al cursor:
+ * - En reposo, la burbuja flota suavemente (`animate-blob-drift`).
+ * - Al pasar y mover el mouse dentro de la tarjeta, la burbuja se desplaza
+ *   siguiendo la posición del cursor dentro del contenedor sin salirse.
+ */
+function ReactiveAgentCard({
+  agent,
+  index,
+}: {
+  agent: {
+    role: AgentRole;
+    title: string;
+    tagline: string;
+    desc: string;
+    cardBg: string;
+    accentBlob: string;
+  };
+  index: number;
+}) {
+  const [offset, setOffset] = useState<{ x: number; y: number; active: boolean }>({
+    x: 0,
+    y: 0,
+    active: false,
+  });
+
+  function handleMouseMove(e: React.MouseEvent<HTMLElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    // Normaliza la posición del cursor dentro de la card a un rango [-1, 1]
+    const relX = (e.clientX - rect.left) / rect.width - 0.5;
+    const relY = (e.clientY - rect.top) / rect.height - 0.5;
+    // Desplaza la burbuja suavemente hacia el cursor manteniéndola dentro de la card
+    setOffset({
+      x: Math.round(relX * 70 - 18),
+      y: Math.round(relY * 55 - 14),
+      active: true,
+    });
+  }
+
+  function handleMouseLeave() {
+    setOffset({ x: 0, y: 0, active: false });
+  }
+
+  return (
+    <article
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      className={`group relative overflow-hidden rounded-[28px] border border-[#111318]/10 p-5 transition-colors duration-200 hover:border-[#111318]/25 ${agent.cardBg}`}
+    >
+      {/* Capa externa controlada por el cursor; capa interna mantiene el flotado orgánico */}
+      <div
+        className="pointer-events-none absolute -bottom-10 -right-10 h-36 w-36 transition-transform duration-300 ease-out"
+        style={{
+          transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${
+            offset.active ? 1.2 : 1
+          })`,
+        }}
+      >
+        <OrganicBlobShape
+          fill={agent.accentBlob}
+          className="h-full w-full opacity-85 animate-blob-drift"
+        />
+      </div>
+
+      {/* Personaje pixel-art original + píldora descriptiva */}
+      <div className="relative z-10 flex items-center justify-between gap-2">
+        <div className="flex h-14 w-14 items-center justify-center rounded-[20px] border border-[#111318]/10 bg-white transition-transform duration-200 group-hover:scale-110">
+          <AgentDotSprite
+            role={agent.role}
+            size={38}
+            animate
+            animationDelayMs={index * 240}
+          />
+        </div>
+        <span className="rounded-full bg-white/85 px-3 py-1 font-mono text-[11px] font-semibold text-[#111318]">
+          {agent.tagline}
+        </span>
+      </div>
+
+      <div className="relative z-10 mt-4 space-y-1.5">
+        <h3 className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight text-[#111318]">
+          {agent.title}
+        </h3>
+        <p className="text-xs leading-relaxed text-[#111318]/75">{agent.desc}</p>
+      </div>
+    </article>
+  );
+}
+
 const AGENTS_BENTO: Array<{
   role: AgentRole;
   title: string;
@@ -143,14 +232,14 @@ export default function HomePage() {
         <section className="grid gap-5 lg:grid-cols-12">
           {/* Tarjeta Hero con formas orgánicas planas */}
           <div className="relative flex flex-col justify-between overflow-hidden rounded-[32px] border border-[#111318]/10 bg-white p-7 sm:p-9 lg:col-span-7">
-            {/* Formas orgánicas decorativas (cero sombras) */}
+            {/* Formas orgánicas decorativas (flotado continuo) */}
             <OrganicScallopShape
               fill="#A9BF7D"
-              className="pointer-events-none absolute -top-10 right-12 h-28 w-28 opacity-90"
+              className="pointer-events-none absolute -top-10 right-12 h-28 w-28 opacity-90 animate-blob-drift"
             />
             <OrganicBlobShape
               fill="#FAD8EA"
-              className="pointer-events-none absolute -bottom-16 -right-10 h-56 w-56 opacity-75"
+              className="pointer-events-none absolute -bottom-16 -right-10 h-56 w-56 opacity-75 animate-blob-drift"
             />
 
             <div className="relative z-10 space-y-5">
@@ -311,42 +400,10 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* FILA INFERIOR BENTO: 4 Tarjetas Modulares Pastel con Personajes Pixel-Art */}
+        {/* FILA INFERIOR BENTO: 4 Tarjetas Modulares Pastel con Burbuja Reactiva */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {AGENTS_BENTO.map((agent, idx) => (
-            <article
-              key={agent.role}
-              className={`relative overflow-hidden rounded-[28px] border border-[#111318]/10 p-5 ${agent.cardBg}`}
-            >
-              <OrganicBlobShape
-                fill={agent.accentBlob}
-                className="pointer-events-none absolute -bottom-10 -right-10 h-32 w-32 opacity-75"
-              />
-
-              {/* Reemplazo de la píldora de número/nombre por el personaje pixel-art */}
-              <div className="relative z-10 flex items-center justify-between gap-2">
-                <div className="flex h-14 w-14 items-center justify-center rounded-[20px] border border-[#111318]/10 bg-white transition-transform duration-200 hover:scale-110">
-                  <AgentDotSprite
-                    role={agent.role}
-                    size={38}
-                    animate
-                    animationDelayMs={idx * 240}
-                  />
-                </div>
-                <span className="rounded-full bg-white/80 px-3 py-1 font-mono text-[11px] font-semibold text-[#111318]">
-                  {agent.tagline}
-                </span>
-              </div>
-
-              <div className="relative z-10 mt-4 space-y-1.5">
-                <h3 className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight text-[#111318]">
-                  {agent.title}
-                </h3>
-                <p className="text-xs leading-relaxed text-[#111318]/75">
-                  {agent.desc}
-                </p>
-              </div>
-            </article>
+            <ReactiveAgentCard key={agent.role} agent={agent} index={idx} />
           ))}
         </section>
       </div>
