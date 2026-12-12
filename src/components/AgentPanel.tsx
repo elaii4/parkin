@@ -35,6 +35,8 @@ interface AgentPanelProps {
 
 export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
   const currentPhaseIdx = getPhaseIndex(room.phase);
+  const activeAgentMeta =
+    AGENT_META[PHASE_STEPS[currentPhaseIdx]?.agent ?? "SISTEMA"];
   const respondedCount = room.participants.filter(
     (p) => p.preferences.responded
   ).length;
@@ -217,10 +219,19 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
               Actividad en vivo
             </h3>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#CBEFD8] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#111318]">
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#111318]"
+            style={{ backgroundColor: activeAgentMeta.pulseBgHex }}
+          >
             <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#279A5C] opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#279A5C]" />
+              <span
+                className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
+                style={{ backgroundColor: activeAgentMeta.accentHex }}
+              />
+              <span
+                className="relative inline-flex h-2 w-2 rounded-full"
+                style={{ backgroundColor: activeAgentMeta.accentHex }}
+              />
             </span>
             {busy ? "Procesando" : "En vivo"}
           </span>
@@ -228,22 +239,40 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
 
         <div className="space-y-2">
           {busy && (
-            <div className="flex items-center gap-2.5 rounded-[18px] border border-[#111318]/25 bg-[#FCE895] p-2.5 text-xs animate-pulse">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#111318]" />
+            <div
+              className="flex items-center gap-2.5 rounded-[18px] border p-2.5 text-xs animate-pulse"
+              style={{
+                backgroundColor: activeAgentMeta.pulseBgHex,
+                borderColor: activeAgentMeta.accentHex,
+              }}
+            >
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: activeAgentMeta.accentHex }}
+              />
               <span className="font-bold text-[#111318]">
-                Agente ejecutando acción en este momento...
+                {activeAgentMeta.label} ejecutando acción...
               </span>
             </div>
           )}
 
           {room.agentLogs.slice(0, 12).map((evt, idx) => {
             const isLatest = idx === 0 && room.phase !== "DONE";
+            const evtMeta = AGENT_META[evt.agent];
             return (
               <div
                 key={evt.id}
+                style={
+                  isLatest
+                    ? ({
+                        "--live-pulse-bg": evtMeta.pulseBgHex,
+                        "--live-pulse-accent": evtMeta.accentHex,
+                      } as React.CSSProperties)
+                    : undefined
+                }
                 className={`flex items-start gap-2.5 rounded-[18px] border p-2.5 text-xs transition-colors ${
                   isLatest
-                    ? "animate-live-event border-[#111318]/30 bg-white"
+                    ? "animate-live-event bg-white"
                     : "border-[#111318]/10 bg-[#F8F6F0]"
                 }`}
               >
@@ -255,8 +284,14 @@ export function AgentPanel({ room, busy, onAction }: AgentPanelProps) {
                     <span className="flex items-center gap-1.5 font-bold text-[#111318]">
                       {isLatest && (
                         <span className="relative flex h-2 w-2 shrink-0">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#46C27E] opacity-80" />
-                          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#279A5C]" />
+                          <span
+                            className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-80"
+                            style={{ backgroundColor: evtMeta.accentHex }}
+                          />
+                          <span
+                            className="relative inline-flex h-2 w-2 rounded-full"
+                            style={{ backgroundColor: evtMeta.accentHex }}
+                          />
                         </span>
                       )}
                       {evt.title}

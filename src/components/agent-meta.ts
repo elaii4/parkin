@@ -21,6 +21,10 @@ export interface AgentVisualMeta {
   bubbleClass: string;
   /** Punto indicador de estado. */
   dotClass: string;
+  /** Color pastel hex para el parpadeo en Actividad en vivo. */
+  pulseBgHex: string;
+  /** Color acento hex para el punto pulsante y borde activo. */
+  accentHex: string;
 }
 
 export const AGENT_META: Record<AgentRole, AgentVisualMeta> = {
@@ -30,7 +34,9 @@ export const AGENT_META: Record<AgentRole, AgentVisualMeta> = {
     cardBgClass: "bg-[#D5E6FF] border-[#111318]/10",
     badgeClass: "bg-[#D5E6FF] text-[#111318] border-[#111318]/15",
     bubbleClass: "bg-[#E7F0FF] border-[#111318]/10",
-    dotClass: "bg-[#4BA3E3]",
+    dotClass: "bg-[#3E9CE6]",
+    pulseBgHex: "#D5E6FF",
+    accentHex: "#3E9CE6",
   },
   PLANIFICADOR: {
     label: "Planificador",
@@ -38,7 +44,9 @@ export const AGENT_META: Record<AgentRole, AgentVisualMeta> = {
     cardBgClass: "bg-[#E7DCFF] border-[#111318]/10",
     badgeClass: "bg-[#E7DCFF] text-[#111318] border-[#111318]/15",
     bubbleClass: "bg-[#F1EBFF] border-[#111318]/10",
-    dotClass: "bg-[#9E7BFF]",
+    dotClass: "bg-[#8F6BFF]",
+    pulseBgHex: "#E7DCFF",
+    accentHex: "#8F6BFF",
   },
   RESERVADOR: {
     label: "Reservador",
@@ -46,7 +54,9 @@ export const AGENT_META: Record<AgentRole, AgentVisualMeta> = {
     cardBgClass: "bg-[#FCE895] border-[#111318]/10",
     badgeClass: "bg-[#FCE895] text-[#111318] border-[#111318]/15",
     bubbleClass: "bg-[#FDF3C4] border-[#111318]/10",
-    dotClass: "bg-[#E6C245]",
+    dotClass: "bg-[#EBBF36]",
+    pulseBgHex: "#FCE895",
+    accentHex: "#D9A91C",
   },
   COBRADOR: {
     label: "Cobrador",
@@ -54,7 +64,9 @@ export const AGENT_META: Record<AgentRole, AgentVisualMeta> = {
     cardBgClass: "bg-[#CBEFD8] border-[#111318]/10",
     badgeClass: "bg-[#CBEFD8] text-[#111318] border-[#111318]/15",
     bubbleClass: "bg-[#E2F7EA] border-[#111318]/10",
-    dotClass: "bg-[#46C27E]",
+    dotClass: "bg-[#3BC279]",
+    pulseBgHex: "#CBEFD8",
+    accentHex: "#3BC279",
   },
   SISTEMA: {
     label: "Sistema",
@@ -62,7 +74,9 @@ export const AGENT_META: Record<AgentRole, AgentVisualMeta> = {
     cardBgClass: "bg-[#FAD8EA] border-[#111318]/10",
     badgeClass: "bg-[#FAD8EA] text-[#111318] border-[#111318]/15",
     bubbleClass: "bg-[#FDECF5] border-[#111318]/10",
-    dotClass: "bg-[#F57DB0]",
+    dotClass: "bg-[#F26EA8]",
+    pulseBgHex: "#FAD8EA",
+    accentHex: "#F26EA8",
   },
 };
 
