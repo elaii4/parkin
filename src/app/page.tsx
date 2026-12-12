@@ -16,8 +16,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { AgentRole } from "@/lib/types";
 import { createRoom } from "@/lib/api-client";
 import {
@@ -116,17 +117,16 @@ export default function HomePage() {
         {/* Barra superior minimalista */}
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#111318] text-[#FCE895]">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight text-[#111318]">
-                Parkin
-              </span>
-              <span className="ml-2 rounded-full border border-[#111318]/15 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#111318]">
-                Deskathon · Agentes para todos
-              </span>
-            </div>
+            <Link
+              href="/"
+              className="rounded-full bg-[#111318] px-4 py-2 font-[family-name:var(--font-display)] text-base font-extrabold tracking-tight text-white transition hover:bg-[#262B36]"
+              title="Ir al inicio de Parkin"
+            >
+              Parkin
+            </Link>
+            <span className="rounded-full border border-[#111318]/15 bg-white px-3 py-1 text-[11px] font-semibold text-[#111318]">
+              Deskathon · Agentes para todos
+            </span>
           </div>
 
           <div className="flex items-center gap-2">

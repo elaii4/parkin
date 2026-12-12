@@ -1,14 +1,18 @@
 /**
  * =============================================================================
- * PERSONAJES PIXEL-ART ("DOTS") Y FORMAS ORGÁNICAS — PERSONA 1 (FRONTEND)
+ * PERSONAJES PIXEL-ART ORIGINALES ("PARKIN DOTS") Y FORMAS ORGÁNICAS
  * =============================================================================
  * QUÉ HACE:
- *   1. `AgentDotSprite`: Renderiza un muñequito pixel-art único (SVG con
- *      `shapeRendering="crispEdges"`) para cada uno de los 4 agentes de Parkin
- *      (+ Sistema), reemplazando las píldoras genéricas de número/nombre.
- *   2. `OrganicBlobShape` y `OrganicScallopShape`: Formas orgánicas planas
- *      (sin sombras pesadas) inspiradas en el diseño Bento editorial para dar
- *      dinamismo visual a la landing y tarjetas destacadas.
+ *   1. `AgentDotSprite`: Personajes pixel-art originales (grilla nítida 16x16
+ *      con `shapeRendering="crispEdges"`) creados específicamente para los 4
+ *      agentes de Parkin (+ Sistema):
+ *        - ENCUESTADOR: Criatura celeste con antenita y burbuja de chat.
+ *        - PLANIFICADOR: Estratega lavanda con gafitas y destello de idea.
+ *        - RESERVADOR: Concierge dorado con gorrito y ticket de reserva.
+ *        - COBRADOR: Gatito menta con monedita dorada.
+ *        - SISTEMA: Mochi rosado con gorrito de celebración.
+ *   2. `OrganicScallopShape` y `OrganicBlobShape`: Formas orgánicas planas
+ *      para el sistema visual Bento UI sin sombras pesadas.
  * =============================================================================
  */
 
@@ -21,14 +25,6 @@ interface AgentDotSpriteProps {
   className?: string;
 }
 
-/**
- * Mascotas pixel-art de 12x12 para cada agente:
- * - ENCUESTADOR: Fantasmita azul curioso (escucha y pregunta en el chat)
- * - PLANIFICADOR: Conejito lavanda estratega (calcula pesos y vetos)
- * - RESERVADOR: Robot amarillo con consola (confirma mesa y .ics)
- * - COBRADOR: Invader verde menta (divide cuenta y persigue morosos)
- * - SISTEMA: Dot rosado redondo (estado general de sala)
- */
 export function AgentDotSprite({
   role,
   size = 36,
@@ -38,104 +34,134 @@ export function AgentDotSprite({
     <svg
       width={size}
       height={size}
-      viewBox="0 0 12 12"
+      viewBox="0 0 16 16"
       shapeRendering="crispEdges"
       className={`shrink-0 ${className}`}
       role="img"
-      aria-label={`Personaje agente ${role}`}
+      aria-label={`Personaje original del agente ${role}`}
     >
+      {/* 1. ENCUESTADOR — Criatura celeste preguntona con antenita y burbujita */}
       {role === "ENCUESTADOR" && (
         <>
-          {/* Fantasmita azul estilo retro */}
-          <rect x="3" y="1" width="6" height="1" fill="#4BA3E3" />
-          <rect x="2" y="2" width="8" height="7" fill="#4BA3E3" />
-          <rect x="2" y="9" width="2" height="2" fill="#4BA3E3" />
-          <rect x="5" y="9" width="2" height="2" fill="#4BA3E3" />
-          <rect x="8" y="9" width="2" height="2" fill="#4BA3E3" />
-          {/* Ojos de alto contraste */}
-          <rect x="4" y="4" width="1" height="2" fill="#111318" />
-          <rect x="7" y="4" width="1" height="2" fill="#111318" />
-          {/* Notita musical coral */}
-          <rect x="10" y="1" width="1" height="2" fill="#FF6B57" />
-          <rect x="11" y="1" width="1" height="1" fill="#FF6B57" />
+          {/* Antena */}
+          <rect x="6" y="1" width="2" height="1" fill="#FF6B57" />
+          <rect x="6" y="2" width="1" height="2" fill="#3E9CE6" />
+          {/* Cuerpo redondeado */}
+          <rect x="3" y="4" width="7" height="1" fill="#3E9CE6" />
+          <rect x="2" y="5" width="9" height="6" fill="#3E9CE6" />
+          <rect x="3" y="11" width="7" height="1" fill="#3E9CE6" />
+          {/* Patitas juguetonas */}
+          <rect x="3" y="12" width="2" height="2" fill="#2A7FC2" />
+          <rect x="8" y="12" width="2" height="2" fill="#2A7FC2" />
+          {/* Ojos + mejillas */}
+          <rect x="4" y="7" width="1" height="2" fill="#111318" />
+          <rect x="8" y="7" width="1" height="2" fill="#111318" />
+          <rect x="3" y="9" width="1" height="1" fill="#FFA6B8" />
+          <rect x="9" y="9" width="1" height="1" fill="#FFA6B8" />
+          {/* Mini burbuja de chat al costado */}
+          <rect x="12" y="3" width="3" height="3" fill="#111318" />
+          <rect x="13" y="4" width="1" height="1" fill="#FFFFFF" />
+          <rect x="12" y="6" width="1" height="1" fill="#111318" />
         </>
       )}
 
+      {/* 2. PLANIFICADOR — Estratega lavanda con gafitas y corona de precisión */}
       {role === "PLANIFICADOR" && (
         <>
-          {/* Conejito lavanda estratega */}
-          <rect x="3" y="1" width="2" height="3" fill="#9E7BFF" />
-          <rect x="7" y="1" width="2" height="3" fill="#9E7BFF" />
-          <rect x="5" y="3" width="2" height="1" fill="#E39A3B" />
-          <rect x="2" y="4" width="8" height="5" fill="#9E7BFF" />
-          <rect x="1" y="6" width="1" height="1" fill="#9E7BFF" />
-          <rect x="10" y="6" width="2" height="1" fill="#111318" />
-          <rect x="3" y="9" width="2" height="2" fill="#9E7BFF" />
-          <rect x="7" y="9" width="2" height="2" fill="#9E7BFF" />
-          {/* Ojos */}
-          <rect x="4" y="6" width="1" height="2" fill="#111318" />
-          <rect x="7" y="6" width="1" height="2" fill="#111318" />
+          {/* Coronita / estrella de cálculo */}
+          <rect x="7" y="1" width="2" height="1" fill="#F2C94C" />
+          <rect x="6" y="2" width="4" height="1" fill="#F2C94C" />
+          {/* Orejitas tipo búho */}
+          <rect x="3" y="3" width="2" height="2" fill="#8F6BFF" />
+          <rect x="11" y="3" width="2" height="2" fill="#8F6BFF" />
+          {/* Cuerpo */}
+          <rect x="3" y="5" width="10" height="7" fill="#8F6BFF" />
+          <rect x="2" y="7" width="1" height="3" fill="#8F6BFF" />
+          <rect x="13" y="7" width="1" height="3" fill="#8F6BFF" />
+          {/* Patitas */}
+          <rect x="4" y="12" width="2" height="2" fill="#6D49DB" />
+          <rect x="10" y="12" width="2" height="2" fill="#6D49DB" />
+          {/* Gafitas de estratega */}
+          <rect x="4" y="6" width="3" height="3" fill="#111318" />
+          <rect x="9" y="6" width="3" height="3" fill="#111318" />
+          <rect x="7" y="7" width="2" height="1" fill="#111318" />
+          <rect x="5" y="7" width="1" height="1" fill="#FFFFFF" />
+          <rect x="10" y="7" width="1" height="1" fill="#FFFFFF" />
+          {/* Piquito */}
+          <rect x="7" y="9" width="2" height="1" fill="#F2C94C" />
         </>
       )}
 
+      {/* 3. RESERVADOR — Concierge dorado con gorrito y ticket de mesa */}
       {role === "RESERVADOR" && (
         <>
-          {/* Robot amarillo con visor crema */}
-          <rect x="2" y="2" width="8" height="7" fill="#E6C245" />
-          <rect x="3" y="3" width="6" height="4" fill="#FFFDF5" />
-          {/* Bracitos */}
-          <rect x="1" y="5" width="1" height="1" fill="#7A5230" />
-          <rect x="10" y="5" width="1" height="1" fill="#7A5230" />
-          {/* Botones */}
-          <rect x="4" y="8" width="1" height="1" fill="#B98A1A" />
-          <rect x="7" y="8" width="1" height="1" fill="#B98A1A" />
-          {/* Patitas */}
-          <rect x="3" y="9" width="2" height="2" fill="#E6C245" />
-          <rect x="7" y="9" width="2" height="2" fill="#E6C245" />
+          {/* Gorrito de concierge */}
+          <rect x="5" y="1" width="5" height="2" fill="#111318" />
+          <rect x="4" y="3" width="7" height="1" fill="#FF6B57" />
+          {/* Cuerpo dorado */}
+          <rect x="3" y="4" width="8" height="8" fill="#EBBF36" />
+          <rect x="4" y="5" width="6" height="4" fill="#FFFDF5" />
           {/* Ojos */}
-          <rect x="4" y="4" width="1" height="2" fill="#111318" />
-          <rect x="7" y="4" width="1" height="2" fill="#111318" />
+          <rect x="5" y="6" width="1" height="2" fill="#111318" />
+          <rect x="8" y="6" width="1" height="2" fill="#111318" />
+          {/* Corbatín */}
+          <rect x="6" y="10" width="2" height="1" fill="#111318" />
+          {/* Patitas */}
+          <rect x="4" y="12" width="2" height="2" fill="#C99B1C" />
+          <rect x="8" y="12" width="2" height="2" fill="#C99B1C" />
+          {/* Mini ticket / calendario .ics en la mano */}
+          <rect x="12" y="6" width="3" height="4" fill="#FFFFFF" />
+          <rect x="12" y="6" width="3" height="1" fill="#FF6B57" />
+          <rect x="13" y="8" width="1" height="1" fill="#111318" />
         </>
       )}
 
+      {/* 4. COBRADOR — Gatito menta con monedita dorada */}
       {role === "COBRADOR" && (
         <>
-          {/* Invader verde menta con antenas */}
-          <rect x="3" y="1" width="1" height="2" fill="#46C27E" />
-          <rect x="8" y="1" width="1" height="2" fill="#46C27E" />
-          <rect x="2" y="3" width="8" height="4" fill="#46C27E" />
-          <rect x="1" y="4" width="1" height="2" fill="#46C27E" />
-          <rect x="10" y="4" width="1" height="2" fill="#46C27E" />
-          {/* Monedita naranja */}
-          <rect x="10" y="6" width="2" height="2" fill="#F07B3F" />
-          {/* Piernas */}
-          <rect x="3" y="7" width="1" height="3" fill="#46C27E" />
-          <rect x="8" y="7" width="1" height="3" fill="#46C27E" />
-          <rect x="2" y="10" width="2" height="1" fill="#46C27E" />
-          <rect x="8" y="10" width="2" height="1" fill="#46C27E" />
-          {/* Ojos */}
-          <rect x="4" y="4" width="1" height="2" fill="#111318" />
-          <rect x="7" y="4" width="1" height="2" fill="#111318" />
+          {/* Orejitas de gato */}
+          <rect x="3" y="2" width="2" height="2" fill="#3BC279" />
+          <rect x="9" y="2" width="2" height="2" fill="#3BC279" />
+          <rect x="4" y="3" width="1" height="1" fill="#A6F0C6" />
+          <rect x="9" y="3" width="1" height="1" fill="#A6F0C6" />
+          {/* Cuerpo menta */}
+          <rect x="2" y="4" width="10" height="8" fill="#3BC279" />
+          <rect x="1" y="7" width="1" height="2" fill="#3BC279" />
+          {/* Patitas */}
+          <rect x="3" y="12" width="2" height="2" fill="#279A5C" />
+          <rect x="9" y="12" width="2" height="2" fill="#279A5C" />
+          {/* Carita */}
+          <rect x="4" y="6" width="1" height="2" fill="#111318" />
+          <rect x="9" y="6" width="1" height="2" fill="#111318" />
+          <rect x="6" y="8" width="2" height="1" fill="#111318" />
+          <rect x="3" y="8" width="1" height="1" fill="#FFA6B8" />
+          <rect x="10" y="8" width="1" height="1" fill="#FFA6B8" />
+          {/* Monedita dorada flotando */}
+          <rect x="13" y="5" width="2" height="3" fill="#F2C94C" />
+          <rect x="13" y="6" width="1" height="1" fill="#FFFDF5" />
         </>
       )}
 
+      {/* 5. SISTEMA — Mochi rosado con gorrito de fiesta */}
       {role === "SISTEMA" && (
         <>
-          {/* Dot rosado redondo */}
-          <rect x="4" y="2" width="4" height="1" fill="#F57DB0" />
-          <rect x="3" y="3" width="6" height="6" fill="#F57DB0" />
-          <rect x="2" y="4" width="8" height="4" fill="#F57DB0" />
-          {/* Lazo celeste */}
-          <rect x="3" y="7" width="6" height="1" fill="#4BA3E3" />
-          {/* Manitos amarillas */}
-          <rect x="1" y="5" width="1" height="2" fill="#F2CA4E" />
-          <rect x="10" y="5" width="1" height="2" fill="#F2CA4E" />
+          {/* Gorrito de fiesta */}
+          <rect x="7" y="1" width="2" height="1" fill="#F2C94C" />
+          <rect x="6" y="2" width="4" height="2" fill="#4BA3E3" />
+          {/* Cuerpo mochi */}
+          <rect x="4" y="4" width="8" height="1" fill="#F26EA8" />
+          <rect x="3" y="5" width="10" height="6" fill="#F26EA8" />
+          <rect x="4" y="11" width="8" height="1" fill="#F26EA8" />
+          {/* Bracitos */}
+          <rect x="2" y="7" width="1" height="2" fill="#F26EA8" />
+          <rect x="13" y="7" width="1" height="2" fill="#F26EA8" />
           {/* Patitas */}
-          <rect x="4" y="9" width="1" height="2" fill="#F57DB0" />
-          <rect x="7" y="9" width="1" height="2" fill="#F57DB0" />
-          {/* Ojos */}
-          <rect x="4" y="5" width="1" height="2" fill="#111318" />
-          <rect x="7" y="5" width="1" height="2" fill="#111318" />
+          <rect x="5" y="12" width="2" height="2" fill="#D44C88" />
+          <rect x="9" y="12" width="2" height="2" fill="#D44C88" />
+          {/* Ojos + sonrisa */}
+          <rect x="5" y="7" width="1" height="2" fill="#111318" />
+          <rect x="10" y="7" width="1" height="2" fill="#111318" />
+          <rect x="7" y="9" width="2" height="1" fill="#111318" />
         </>
       )}
     </svg>

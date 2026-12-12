@@ -68,9 +68,9 @@ export function DemoToolbar({
         <div className="flex items-center gap-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#111318] px-3.5 py-1.5 font-[family-name:var(--font-display)] text-xs font-bold tracking-tight text-[#FCE895] transition hover:bg-[#262B36]"
+            className="inline-flex items-center rounded-full bg-[#111318] px-4 py-1.5 font-[family-name:var(--font-display)] text-sm font-extrabold tracking-tight text-white transition hover:bg-[#262B36]"
+            title="Volver al inicio"
           >
-            <Sparkles className="h-3.5 w-3.5" />
             Parkin
           </Link>
 
